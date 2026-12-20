@@ -746,7 +746,7 @@
                 <IconKey :icon="ICONS.more" size="sm" label="More" popup="menu" />
               </div>
               <div class="tracks">
-                <QueueRow :each="(song, at) in nextSongs" @grab="moveNext($event)" @nudge="nudgeNext(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                <QueueRow :each="(song, at) in nextSongs" @grab="moveNext($event)" @nudge="nudgeNext(at, $event.detail)" :key="song.id" :suggested="at >= 2" :divide="at === 2 ? 'Suggested' : ''" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
               </div>
             </PhonePlayer>
             <div class="device-tabs">
@@ -813,7 +813,7 @@
                 <IconKey :icon="ICONS.more" size="sm" label="More" popup="menu" />
               </div>
               <div class="tracks">
-                <QueueRow :each="(song, at) in nextSongs" @grab="moveNext($event)" @nudge="nudgeNext(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                <QueueRow :each="(song, at) in nextSongs" @grab="moveNext($event)" @nudge="nudgeNext(at, $event.detail)" :key="song.id" :suggested="at >= 2" :divide="at === 2 ? 'Suggested' : ''" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
               </div>
             </PhonePlayer>
             <div class="device-tabs">
@@ -880,7 +880,7 @@
                 <IconKey :icon="ICONS.more" size="sm" label="More" popup="menu" />
               </div>
               <div class="tracks">
-                <QueueRow :each="(song, at) in nextSongs" @grab="moveNext($event)" @nudge="nudgeNext(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                <QueueRow :each="(song, at) in nextSongs" @grab="moveNext($event)" @nudge="nudgeNext(at, $event.detail)" :key="song.id" :suggested="at >= 2" :divide="at === 2 ? 'Suggested' : ''" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
               </div>
             </PhonePlayer>
             <div class="device-tabs">
@@ -967,7 +967,7 @@
           <div class="pip-queue">
                 <span class="queue-label">Next · {{ nextSongs.length }} songs</span>
                 <div class="tracks">
-                  <QueueRow :each="(song, at) in nextSongs" @grab="moveNext($event)" @nudge="nudgeNext(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                  <QueueRow :each="(song, at) in nextSongs" @grab="moveNext($event)" @nudge="nudgeNext(at, $event.detail)" :key="song.id" :suggested="at >= 2" :divide="at === 2 ? 'Suggested' : ''" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
                 </div>
           </div>
         </MiniPlayer></div>
@@ -1017,7 +1017,7 @@
               </div>
                 <span class="queue-label">Next · {{ nextSongs.length }} songs</span>
                 <div class="tracks">
-                  <QueueRow :each="(song, at) in nextSongs" @grab="moveNext($event)" @nudge="nudgeNext(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                  <QueueRow :each="(song, at) in nextSongs" @grab="moveNext($event)" @nudge="nudgeNext(at, $event.detail)" :key="song.id" :suggested="at >= 2" :divide="at === 2 ? 'Suggested' : ''" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
                 </div>
             </div>
             <div :if="deskSide === 'details' && deskLyrics" class="details-lyrics">

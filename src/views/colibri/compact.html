@@ -32,6 +32,9 @@
   $: playing = entries.find((entry) => entry.state === "current") ?? null
   $: played = entries.filter((entry) => entry.state === "played")
   $: upcoming = entries.filter((entry) => entry.state === "queued" || entry.state === "suggested")
+  // The first suggested song, after ones queued on purpose: a line over it, "Suggested" (the owner,
+  // 2026-12-20: "no se distinguen bien los siguientes de los sugeridos").
+  const divideAt = (at: number): string => (at > 0 && upcoming[at]?.state === "suggested" && upcoming[at - 1]?.state !== "suggested" ? t("queue.suggested") : "")
   // Embedded in the landing page: no way back (it is drawn always). The floating window: its own bar.
   $: back = compact.mode !== "pip" && !isEmbed
   $: backLabel = compact.mode === "window" ? t("compact.back") : t("compact.backPage")
@@ -73,10 +76,10 @@
       <div class="rows windowed"><QueueRow :each="entry in played" :key="`p${entry.index}`" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''" played @play="playAt(entry.index)" /></div>
     </template>
     <div class="rows" data-no-drag>
-      <QueueRow :if="playing" current :title="playing.title" :sub="subOf(playing)" :length="playing.duration" :cover="coverThumb(playing.cover, 40) ?? ''" />
+      <QueueRow :if="playing" current :title="playing.title" :sub="subOf(playing)" :length="playing.duration" :cover="coverThumb(playing.cover, 40) ?? ''" @play="togglePlay()" />
     </div>
     <div class="rows windowed" data-no-drag>
-      <QueueRow :each="entry in upcoming" :key="`n${entry.index}`" :suggested="entry.state === 'suggested'" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''" @play="playAt(entry.index)" />
+      <QueueRow :each="(entry, at) in upcoming" :key="`n${entry.index}`" :suggested="entry.state === 'suggested'" :divide="divideAt(at)" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''" @play="playAt(entry.index)" />
     </div>
   </MiniPlayer>
 </section>

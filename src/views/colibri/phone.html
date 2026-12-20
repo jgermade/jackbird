@@ -54,6 +54,9 @@
   $: playing = entries.find((entry) => entry.state === "current") ?? null
   $: played = entries.filter((entry) => entry.state === "played")
   $: upcoming = entries.filter((entry) => entry.state === "queued" || entry.state === "suggested")
+  // The first suggested song, after ones queued on purpose: a line over it, "Suggested" (the owner,
+  // 2026-12-20: "no se distinguen bien los siguientes de los sugeridos").
+  const divideAt = (at: number): string => (at > 0 && upcoming[at]?.state === "suggested" && upcoming[at - 1]?.state !== "suggested" ? t("queue.suggested") : "")
   // The queue's rows drawn a window at a time (jq79's `:window`, as Deck's queue: the owner's has
   // 2,300 songs, and every row drawn at once held the queue's opening for a second), each one
   // height: QUEUE_ROW rem, `--queue-row-height` in the stylesheet, in pixels here.
@@ -259,7 +262,7 @@
         </span>
       </div>
       <div class="rows windowed">
-        <QueueRow :each="(entry, at) in upcoming" :key="`n${entry.index}`" :suggested="entry.state === 'suggested'" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''"
+        <QueueRow :each="(entry, at) in upcoming" :key="`n${entry.index}`" :suggested="entry.state === 'suggested'" :divide="divideAt(at)" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''"
                   :gripLabel="t('colibri.move', { title: entry.title })" @play="playAt(entry.index)" @grab="moveUpcoming($event.detail)" @nudge="nudge(at, $event.detail)" />
       </div>
       <template :slot.details>
