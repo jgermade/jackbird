@@ -855,3 +855,99 @@ async fn ones_own_address_changes_at_once_when_open_and_by_a_code_to_it_with_sig
     // Signing in goes by the new one.
     sign_in(&app, &outbox, "new@example.com").await;
 }
+
+/// An open folder shared as the owner chooses (2026-12-20): with everyone at first; then with no one
+/// but the editor, to listen to (the listener no longer sees it, the editor reads it and may not
+/// write); then the editor may change it; closed, its share goes.
+#[tokio::test]
+async fn an_open_folder_is_shared_with_whom_the_owner_chooses() {
+    let (_, app, _, [owner, _admin, editor, listener]) = family().await;
+    let folder = library();
+    let root = enc(&folder);
+    let (status, _) = call(Method::POST, "/api/roots")
+        .header("cookie", &owner)
+        .json(json!({ "path": folder }))
+        .value(&app)
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let seen = |cookie: String| {
+        let app = app.clone();
+        async move {
+            call(Method::GET, "/api/roots")
+                .header("cookie", &cookie)
+                .value(&app)
+                .await
+                .1
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|root| root["access"].as_str().unwrap().to_owned())
+                .collect::<Vec<_>>()
+        }
+    };
+    assert_eq!(seen(listener.clone()).await, ["read"]);
+    assert_eq!(seen(editor.clone()).await, ["write"]);
+    let editor_id = call(Method::GET, "/api/me")
+        .header("cookie", &editor)
+        .value(&app)
+        .await
+        .1["me"]["id"]
+        .as_i64()
+        .unwrap();
+    let share = |body: Value| {
+        call(Method::POST, "/api/roots/shares")
+            .header("cookie", &owner)
+            .json(body)
+    };
+    // Only owners share.
+    let refused = call(Method::POST, "/api/roots/shares")
+        .header("cookie", &editor)
+        .json(json!({ "root": folder, "everyone": "write" }))
+        .on(&app)
+        .await
+        .0;
+    assert_eq!(refused, StatusCode::FORBIDDEN);
+    let status = share(json!({ "root": folder, "everyone": "none", "people": { editor_id.to_string(): "read" } }))
+        .on(&app)
+        .await
+        .0;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert!(seen(listener.clone()).await.is_empty());
+    assert_eq!(seen(editor.clone()).await, ["read"]);
+    let list = |cookie: &str| call(Method::GET, format!("/api/list?root={root}&path=")).header("cookie", cookie);
+    assert_eq!(list(&listener).on(&app).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(list(&editor).on(&app).await.0, StatusCode::OK);
+    let write = |cookie: &str| {
+        let mut request = call(Method::POST, format!("/api/write?root={root}&path=notes.txt")).header("cookie", cookie);
+        request.body = Body::from("x");
+        request
+    };
+    assert_eq!(write(&editor).on(&app).await.0, StatusCode::FORBIDDEN);
+    // The owner sees it all.
+    let (_, kept) = call(Method::GET, "/api/roots/shares")
+        .header("cookie", &owner)
+        .value(&app)
+        .await;
+    assert_eq!(kept[0]["share"]["everyone"], "none");
+    assert_eq!(kept[0]["share"]["people"][editor_id.to_string()], "read");
+    share(json!({ "root": folder, "everyone": "none", "people": { editor_id.to_string(): "write" } }))
+        .on(&app)
+        .await;
+    assert_eq!(write(&editor).on(&app).await.0, StatusCode::NO_CONTENT);
+    // A listener given "write" still only listens.
+    share(json!({ "root": folder, "everyone": "write" })).on(&app).await;
+    assert_eq!(seen(listener.clone()).await, ["read"]);
+    assert_eq!(write(&listener).on(&app).await.0, StatusCode::FORBIDDEN);
+    share(json!({ "root": folder, "everyone": "none" })).on(&app).await;
+    call(Method::POST, "/api/roots/close")
+        .header("cookie", &owner)
+        .json(json!({ "root": folder }))
+        .on(&app)
+        .await;
+    call(Method::POST, "/api/roots")
+        .header("cookie", &owner)
+        .json(json!({ "path": folder }))
+        .on(&app)
+        .await;
+    assert_eq!(seen(listener).await, ["read"]);
+}
