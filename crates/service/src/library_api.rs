@@ -971,7 +971,7 @@ async fn copy_in(
     let library = library(&service)?;
     let shelf = Shelf::of(&library, &person, None)?;
     shelf.writable()?;
-    let root = service.root(&body.root)?;
+    let root = service.root_as(&person, &body.root, false)?;
     let source = root.resolve(&body.path)?;
     let size = tokio::fs::metadata(&source)
         .await

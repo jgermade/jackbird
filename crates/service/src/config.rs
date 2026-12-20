@@ -2,6 +2,7 @@
 //! it (sign-in, the instance's address, the home network, the proxies in front, SMTP), kept as
 //! JSON in the system's configuration folder, readable by the service's person alone.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -29,6 +30,47 @@ pub struct Smtp {
     pub from: String,
 }
 
+/// What someone may do in a folder the service has open (the owner, 2026-12-20: "elegir con quién
+/// se comparte cada carpeta y con qué permiso"): nothing (not even see it), listen, or also change
+/// it (as far as their role lets them: a listener only listens).
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "lowercase")]
+pub enum Access {
+    /// Not even seen.
+    None,
+    /// Listened to.
+    Read,
+    /// Also changed.
+    Write,
+}
+
+/// With whom a folder is shared: everyone's access, and someone's own where it differs (by their
+/// id). A folder with none kept is everyone's to change, as before shares.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct FolderShare {
+    /// Everyone's.
+    pub everyone: Access,
+    /// Someone's where it is not everyone's, by their id.
+    #[serde(default)]
+    pub people: BTreeMap<i64, Access>,
+}
+
+impl Default for FolderShare {
+    fn default() -> Self {
+        FolderShare {
+            everyone: Access::Write,
+            people: BTreeMap::new(),
+        }
+    }
+}
+
+impl FolderShare {
+    /// What the person `id` may do there.
+    pub fn of(&self, id: i64) -> Access {
+        self.people.get(&id).copied().unwrap_or(self.everyone)
+    }
+}
+
 /// What the configuration file holds.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct Config {
@@ -38,6 +80,9 @@ pub struct Config {
     /// The folders it has open.
     #[serde(default)]
     pub roots: Vec<String>,
+    /// With whom each of them is shared (by its path); one not here, with everyone.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub shares: BTreeMap<String, FolderShare>,
     /// Whether people sign in (S3). Off, it answers on the machine only.
     #[serde(default)]
     pub signin: bool,
@@ -76,6 +121,7 @@ impl Default for Config {
         Config {
             port: PORT,
             roots: Vec::new(),
+            shares: BTreeMap::new(),
             signin: false,
             address: String::new(),
             network: false,

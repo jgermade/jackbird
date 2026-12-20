@@ -38,7 +38,7 @@ mod people_api;
 pub mod safety_api;
 pub mod update;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
@@ -56,7 +56,7 @@ use tower::ServiceExt;
 
 use crate::access::{Client, require};
 use crate::auth::{Codes, Once, Signer};
-use crate::config::Config;
+use crate::config::{Access, Config, FolderShare};
 use crate::people::{Person, Role, Store};
 
 /// The web build (`npm run build`), in the binary of a release build; read from `dist/` in a
@@ -217,6 +217,44 @@ impl Service {
         self.save_config();
     }
 
+    /// What `person` may do in the open folder `path`: owners anything; others as it is shared
+    /// with them (with everyone, unless kept otherwise), a listener never more than listen.
+    pub(crate) fn access(&self, person: &Person, path: &str) -> Access {
+        if person.role == Role::Owner {
+            return Access::Write;
+        }
+        let settings = self.settings.read().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let granted = settings
+            .shares
+            .get(path)
+            .map_or(Access::Write, |share| share.of(person.id));
+        if person.role == Role::Listener {
+            granted.min(Access::Read)
+        } else {
+            granted
+        }
+    }
+
+    /// An open folder, for `person` to read (`change`: to change): one not shared with them is
+    /// not found, as a folder not open; one they may only listen to refuses a change.
+    pub(crate) fn root_as(&self, person: &Person, path: &str, change: bool) -> Result<Root, ApiError> {
+        let access = self.access(person, path);
+        if access == Access::None {
+            return Err(ApiError(
+                StatusCode::NOT_FOUND,
+                failure("outside", format!("{path:?} is not an open folder")),
+            ));
+        }
+        let root = self.root(path)?;
+        if change && access < Access::Write {
+            return Err(ApiError(
+                StatusCode::FORBIDDEN,
+                failure("read-only", format!("{path:?} is shared with you to listen to only")),
+            ));
+        }
+        Ok(root)
+    }
+
     fn root(&self, path: &str) -> Result<Root, ApiError> {
         self.roots
             .read()
@@ -321,20 +359,92 @@ async fn home_network(State(service): State<Arc<Service>>) -> Json<serde_json::V
     Json(serde_json::json!({ "addresses": addresses }))
 }
 
-async fn roots(State(service): State<Arc<Service>>) -> Answer<Json<Vec<Opened>>> {
+/// An open folder as someone sees it: its path and name, and what they may do there.
+#[derive(Serialize)]
+struct Listed {
+    path: String,
+    name: String,
+    access: Access,
+}
+
+/// The open folders shared with the person asking.
+async fn roots(State(service): State<Arc<Service>>, Extension(person): Extension<Person>) -> Answer<Json<Vec<Listed>>> {
     let roots = service
         .roots
         .read()
         .map_err(|_| ApiError::from(failure("io", "the roots' list")))?;
-    let mut open: Vec<Opened> = roots
+    let mut open: Vec<Listed> = roots
         .iter()
-        .map(|(path, root)| Opened {
+        .map(|(path, root)| Listed {
             path: path.clone(),
             name: root.name(),
+            access: service.access(&person, path),
         })
+        .filter(|listed| listed.access != Access::None)
         .collect();
     open.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(Json(open))
+}
+
+/// An open folder and with whom it is shared (owners).
+#[derive(Serialize)]
+struct Shared {
+    path: String,
+    name: String,
+    share: FolderShare,
+}
+
+/// Every open folder with its share (owners): one never shared otherwise, with everyone.
+async fn shares(State(service): State<Arc<Service>>) -> Answer<Json<Vec<Shared>>> {
+    let kept = service.settings().shares;
+    let roots = service
+        .roots
+        .read()
+        .map_err(|_| ApiError::from(failure("io", "the roots' list")))?;
+    let mut all: Vec<Shared> = roots
+        .iter()
+        .map(|(path, root)| Shared {
+            path: path.clone(),
+            name: root.name(),
+            share: kept.get(path).cloned().unwrap_or_default(),
+        })
+        .collect();
+    all.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(Json(all))
+}
+
+#[derive(Deserialize)]
+struct ShareRoot {
+    root: String,
+    everyone: Access,
+    #[serde(default)]
+    people: BTreeMap<i64, Access>,
+}
+
+/// With whom an open folder is shared, and how (owners): kept with the settings.
+async fn share_root(
+    State(service): State<Arc<Service>>,
+    Extension(person): Extension<Person>,
+    Json(body): Json<ShareRoot>,
+) -> Answer<StatusCode> {
+    service.root(&body.root)?;
+    let mut share = FolderShare {
+        everyone: body.everyone,
+        people: body.people,
+    };
+    // Someone as everyone is: no entry of their own.
+    let everyone = share.everyone;
+    share.people.retain(|_, access| *access != everyone);
+    let shown = format!("everyone {:?}, {} by name", share.everyone, share.people.len());
+    service.change_settings(|settings| {
+        if share == FolderShare::default() {
+            settings.shares.remove(&body.root);
+        } else {
+            settings.shares.insert(body.root.clone(), share);
+        }
+    });
+    service.store.log(&person.name, "share", &body.root, &shown);
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Deserialize)]
@@ -378,7 +488,9 @@ async fn close_root(
         .write()
         .map_err(|_| ApiError::from(failure("io", "the roots' list")))?
         .remove(&body.root);
-    service.save_config();
+    service.change_settings(|settings| {
+        settings.shares.remove(&body.root);
+    });
     service.store.log(&person.name, "close", &body.root, "");
     Ok(StatusCode::NO_CONTENT)
 }
@@ -439,20 +551,32 @@ async fn folders(Query(at): Query<FoldersAt>) -> Answer<Json<Folders>> {
     blocking(move || folders_in(&path)).await.map(Json)
 }
 
-async fn walk(State(service): State<Arc<Service>>, Query(at): Query<At>) -> Answer<Json<Vec<EntryJson>>> {
-    let root = service.root(&at.root)?;
+async fn walk(
+    State(service): State<Arc<Service>>,
+    Extension(person): Extension<Person>,
+    Query(at): Query<At>,
+) -> Answer<Json<Vec<EntryJson>>> {
+    let root = service.root_as(&person, &at.root, false)?;
     let entries = blocking(move || root.walk()).await?;
     Ok(Json(entries.into_iter().map(Into::into).collect()))
 }
 
-async fn list(State(service): State<Arc<Service>>, Query(at): Query<At>) -> Answer<Json<Vec<EntryJson>>> {
-    let root = service.root(&at.root)?;
+async fn list(
+    State(service): State<Arc<Service>>,
+    Extension(person): Extension<Person>,
+    Query(at): Query<At>,
+) -> Answer<Json<Vec<EntryJson>>> {
+    let root = service.root_as(&person, &at.root, false)?;
     let entries = blocking(move || root.list(&at.path)).await?;
     Ok(Json(entries.into_iter().map(Into::into).collect()))
 }
 
-async fn read(State(service): State<Arc<Service>>, Query(at): Query<At>) -> Answer<Response> {
-    let root = service.root(&at.root)?;
+async fn read(
+    State(service): State<Arc<Service>>,
+    Extension(person): Extension<Person>,
+    Query(at): Query<At>,
+) -> Answer<Response> {
+    let root = service.root_as(&person, &at.root, false)?;
     let bytes = blocking(move || root.read(&at.path)).await?;
     Ok(([(header::CONTENT_TYPE, "application/octet-stream")], bytes).into_response())
 }
@@ -463,7 +587,7 @@ async fn write(
     Query(at): Query<At>,
     body: Bytes,
 ) -> Answer<StatusCode> {
-    let root = service.root(&at.root)?;
+    let root = service.root_as(&person, &at.root, true)?;
     let path = at.path.clone();
     blocking(move || root.write(&path, &body)).await?;
     // `.meta/` is the interface's own cache of the folder, not a change to the catalogue.
@@ -473,8 +597,12 @@ async fn write(
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn stat(State(service): State<Arc<Service>>, Query(at): Query<At>) -> Answer<Json<Option<StatJson>>> {
-    let root = service.root(&at.root)?;
+async fn stat(
+    State(service): State<Arc<Service>>,
+    Extension(person): Extension<Person>,
+    Query(at): Query<At>,
+) -> Answer<Json<Option<StatJson>>> {
+    let root = service.root_as(&person, &at.root, false)?;
     let stat = blocking(move || root.stat(&at.path)).await?;
     Ok(Json(stat.map(Into::into)))
 }
@@ -484,7 +612,7 @@ async fn delete(
     Extension(person): Extension<Person>,
     Query(at): Query<At>,
 ) -> Answer<StatusCode> {
-    let root = service.root(&at.root)?;
+    let root = service.root_as(&person, &at.root, true)?;
     let path = at.path.clone();
     blocking(move || root.delete(&path)).await?;
     service.store.log(&person.name, "delete", &at.root, &at.path);
@@ -496,7 +624,7 @@ async fn mkdir(
     Extension(person): Extension<Person>,
     Query(at): Query<At>,
 ) -> Answer<StatusCode> {
-    let root = service.root(&at.root)?;
+    let root = service.root_as(&person, &at.root, true)?;
     let path = at.path.clone();
     blocking(move || root.mkdir(&path)).await?;
     service.store.log(&person.name, "mkdir", &at.root, &at.path);
@@ -515,7 +643,7 @@ async fn rename(
     Extension(person): Extension<Person>,
     Json(body): Json<Rename>,
 ) -> Answer<StatusCode> {
-    let root = service.root(&body.root)?;
+    let root = service.root_as(&person, &body.root, true)?;
     let (from, to) = (body.from.clone(), body.to.clone());
     blocking(move || root.rename(&from, &to)).await?;
     service.store.log(
@@ -534,8 +662,12 @@ struct Inspect {
     known: Option<String>,
 }
 
-async fn inspect(State(service): State<Arc<Service>>, Json(body): Json<Inspect>) -> Answer<Json<InspectionJson>> {
-    let root = service.root(&body.root)?;
+async fn inspect(
+    State(service): State<Arc<Service>>,
+    Extension(person): Extension<Person>,
+    Json(body): Json<Inspect>,
+) -> Answer<Json<InspectionJson>> {
+    let root = service.root_as(&person, &body.root, false)?;
     let found = blocking(move || jackbird_core::inspect(&root, &body.path, body.known.as_deref())).await?;
     Ok(Json(found.into()))
 }
@@ -553,7 +685,7 @@ async fn save(
     Extension(person): Extension<Person>,
     Json(body): Json<Save>,
 ) -> Answer<Json<InspectionJson>> {
-    let root = service.root(&body.root)?;
+    let root = service.root_as(&person, &body.root, true)?;
     let edit = edit_for(&body.previous, body.metadata);
     let path = body.path.clone();
     let found = blocking(move || jackbird_core::save(&root, &path, &edit)).await?;
@@ -562,8 +694,13 @@ async fn save(
 }
 
 /// A track's file, with byte ranges, for the `<audio>` element.
-async fn media(State(service): State<Arc<Service>>, Query(at): Query<At>, request: Request) -> Answer<Response> {
-    let file = service.root(&at.root)?.resolve(&at.path)?;
+async fn media(
+    State(service): State<Arc<Service>>,
+    Extension(person): Extension<Person>,
+    Query(at): Query<At>,
+    request: Request,
+) -> Answer<Response> {
+    let file = service.root_as(&person, &at.root, false)?.resolve(&at.path)?;
     // ServeFile cannot fail (its error is `Infallible`): a missing file is its 404.
     let Ok(served) = tower_http::services::ServeFile::new(file).oneshot(request).await;
     Ok(served.map(Body::new))
@@ -819,6 +956,7 @@ pub fn router(service: Arc<Service>) -> Router {
     let owner = Router::new()
         .route("/roots", post(open_root))
         .route("/roots/close", post(close_root))
+        .route("/roots/shares", get(shares).post(share_root))
         .route("/folders", get(folders))
         .merge(people_api::owners())
         .merge(library_api::owners())
