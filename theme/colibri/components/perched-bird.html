@@ -19,7 +19,9 @@
   // On the pane's ground, as its dots are (the owner, 2026-12-20: "fijo en el fondo, igual que la
   // retícula"; then "la posición tiembla, se ve cortado … debería estar fijo en el fondo"): not in
   // the list at all but fixed (`position: fixed`) where its box is with the list at its end, under
-  // what scrolls (the cards pass over it, as over the dots), whole. Nothing follows the scroll:
+  // what scrolls (the cards pass over it, as over the dots), whole: there all along, the last one
+  // going up uncovers it (the owner, 2026-12-20: "debería aparecer de debajo del último elemento,
+  // como si estuviera ahí siempre"); through their glass it shows as all under it does. Nothing follows the scroll:
   // its place is worked out again only when a size changes. Its box keeps the room for it
   // (`.perched-room`), empty. Before, it was in the list, moved against the scroll (a scroll-driven
   // animation) and seen through its box: it shook where the two did not agree (a phone's), and its
@@ -136,7 +138,6 @@
         svg.style.top = `${2 * spot.top - at.top}px`
       }
     }
-    if (spot) clearOf(svg, box, spot.top)
     const said = spot ? [spot.left, spot.right, spot.top, spot.bottom].map((at) => Math.round(at)).join(",") : ""
     if (said !== told) {
       told = said
@@ -145,28 +146,6 @@
   }
   const follow = () => {
     if (!frame) frame = requestAnimationFrame(pin)
-  }
-  // Seen once what comes before its box (the last card, the list) has gone up past its top, whole
-  // on the ground then (the owner, 2026-12-20: "se ve cortado"), not through the cards: the place
-  // where its box is in view for that (the pane's bottom moved up to its top, and the room
-  // between its box and what is above it), watched by an IntersectionObserver; nothing moves it.
-  let clear: IntersectionObserver | null = null
-  let clearAt = ""
-  const clearOf = (svg: SVGElement, box: HTMLElement, top: number) => {
-    if (!scroller) return
-    // What is above it, by what it holds (it may draw no box of its own: `display: contents`).
-    const before = box.previousElementSibling
-    const range = before ? document.createRange() : null
-    range?.selectNodeContents(before!)
-    const above = range ? range.getBoundingClientRect().bottom : undefined
-    const gap = above === undefined ? 0 : Math.max(0, box.getBoundingClientRect().top - above)
-    const bottom = scroller.getBoundingClientRect().top + scroller.clientTop + scroller.clientHeight
-    const cut = Math.round(bottom - (top + gap + 1))
-    if (`${cut}` === clearAt) return
-    clearAt = `${cut}`
-    clear?.disconnect()
-    clear = new IntersectionObserver(([seen]) => svg.toggleAttribute("data-clear", !!seen?.isIntersecting), { root: scroller, rootMargin: `0px 0px ${-cut}px 0px` })
-    clear.observe(box)
   }
   const watch = new ResizeObserver(() => {
     measure()
@@ -191,7 +170,6 @@
   })()
   $destroyed(() => {
     watch.disconnect()
-    clear?.disconnect()
     removeEventListener("resize", follow)
     cancelAnimationFrame(frame)
     clearTimeout(pecking)
@@ -212,9 +190,6 @@
   /* Under what scrolls over it, on the ground (`pin` puts it there). */
   .perched-bird { display: none; position: fixed; z-index: -1; height: auto; fill: var(--mm-bird-rest, var(--mm-bird)); pointer-events: none; }
   .perched-bird.shown { display: block; }
-  .perched-bird { opacity: 0; transition: opacity var(--mm-duration-key) linear; }
-  .perched-bird[data-clear] { opacity: 1; }
-  @media (prefers-reduced-motion: reduce) { .perched-bird { transition: none; } }
   /* Lowered, the head's other pose: hidden but while it pecks. */
   .peck { opacity: 0; }
 </style>
