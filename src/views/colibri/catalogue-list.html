@@ -132,21 +132,27 @@
   // Of the trail's steps with a row in the list (the levels entered and their pages), only the
   // deepest is lit (the owner, 2026-12-19: "no estaba arreglado que no haya dos grupos seleccionados
   // a la vez?": an album chosen in an artist lit the artist's level too).
-  const listed = (() => {
-    let seen: { rows: Row[]; keys: Set<string> } | null = null
-    return (): Set<string> => {
-      const now = treeRows.value.data as Row[]
-      if (seen?.rows !== now) seen = { rows: now, keys: new Set(now.map((row) => row.key)) }
-      return seen.keys
+  // Per page: of the steps it shows (its rows and the levels stacked over it), the deepest; a page
+  // above what was chosen lights the row holding it (the owner, 2026-12-19: going back up a level,
+  // the choice kept, not "All").
+  const deepestOn = (() => {
+    let seen: { pages: Panel[]; levels: Row[]; crumbs: unknown; lit: Map<number, string | null> } | null = null
+    return (at: number): string | null => {
+      const all = pages()
+      const above = allLevels()
+      const crumbs = detailCrumbs.value.data
+      if (seen?.pages !== all || seen.levels.length !== above.length || seen.levels.some((row, i) => row.key !== above[i]?.key) || seen.crumbs !== crumbs) {
+        seen = { pages: all, levels: above, crumbs, lit: new Map() }
+      }
+      if (seen.lit.has(at)) return seen.lit.get(at) ?? null
+      const keys = new Set([...(all[at]?.rows ?? []).map((row) => row.key), ...above.slice(0, at).map((row) => row.key)])
+      const steps = (crumbs as { key?: string | null }[]).map((crumb) => crumb.key).filter((key): key is string => !!key && keys.has(key))
+      const lit = steps.at(-1) ?? null
+      seen.lit.set(at, lit)
+      return lit
     }
   })()
-  const deepestLit = (): string | null => {
-    const keys = listed()
-    const entered = new Set(allLevels().map((row) => row.key))
-    const steps = (detailCrumbs.value.data as { key?: string | null }[]).map((crumb) => crumb.key).filter((key): key is string => !!key && (keys.has(key) || entered.has(key)))
-    return steps.at(-1) ?? null
-  }
-  const isLit = (row: Row): boolean => pickedShown() && picked !== WHOLE && row.key === deepestLit()
+  const isLit = (row: Row, at: number): boolean => pickedShown() && picked !== WHOLE && row.key === deepestOn(at)
   const wholeLit = (): boolean => (phone ? pickedShown() && picked === WHOLE : litKey() === null)
   const tap = (row: Row) => {
     if (row.kind === "album" && !row.leaf) enterLevel(row.key)
@@ -286,13 +292,13 @@
           <button type="button" class="back" :aria-label="t('tree.leave', { title: row.label || '—' })" :title="t('tree.leave', { title: row.label || '—' })" @click="leave(row)">
             <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.back" /></svg>
           </button>
-          <NavRow :rowKey="row.key" :label="row.label || '—'" :meta="navMeta(row)" :icon="navIcon(row)" :picture="navPicture(row)" :round="!!row.round" :active="isLit(row)" @choose="choose(row.key)" />
+          <NavRow :rowKey="row.key" :label="row.label || '—'" :meta="navMeta(row)" :icon="navIcon(row)" :picture="navPicture(row)" :round="!!row.round" :active="isLit(row, at)" @choose="choose(row.key)" />
         </div>
       </div>
       <NavRow :if="at === 0 && shown()" :rowKey="WHOLE" :label="wholeLabel()" :icon="wholeIcon()" :meta="shown().tracks.length" :active="wholeLit()" @choose="chooseWhole()" />
       <div class="nav-list">
         <NavRow :each="row in panel.rows" :key="row.key" :rowKey="row.key" :window="navPx()" :label="row.label || '—'" :meta="navMeta(row)" :icon="navIcon(row)" :picture="navPicture(row)"
-                :round="!!row.round" :active="isLit(row)" @choose="tap(row)">
+                :round="!!row.round" :active="isLit(row, at)" @choose="tap(row)">
           <template :slot.end>
             <Menu :label="t(row.kind === 'track' ? 'menu.track' : 'menu.folder', { title: row.label || '—' })" :items="menuItems" @open="openMenu({ type: 'row', key: row.key })" @select="chooseMenu($event.detail)" />
           </template>

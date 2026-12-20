@@ -281,7 +281,7 @@
     if (!backToLibrary()) return key === null ? showWhole() : setCurrentRow(key)
     const top = treeLevels.value.data.open[0]
     if (key !== null) enterLevel(key)
-    else if (top) leaveLevel(top.key)
+    else if (top) leaveLevel(top.key, true)
     else showWhole()
   }
 </script>

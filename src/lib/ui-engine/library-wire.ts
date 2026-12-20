@@ -354,7 +354,7 @@ export type LibraryIntent =
   | { type: "toggleFolder"; folder: string }
   | { type: "followRow"; row: string }
   | { type: "enterLevel"; row: string }
-  | { type: "leaveLevel"; row: string }
+  | { type: "leaveLevel"; row: string; keep?: boolean }
   | { type: "setView"; view: LibraryView }
   | { type: "goToGroup"; track: string; group: "album" | "artist" }
   | { type: "search"; query: string }
