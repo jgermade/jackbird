@@ -262,7 +262,7 @@ struct TrackJson {
     audio_checksum: String,
     metadata: Metadata,
     audio: Option<AudioJson>,
-    /// Its tags' tempo, else its analysis', and the rest of its analysis (2e of
+    /// Its tags' tempo, key and style, else its analysis', and the rest of its analysis (2e of
     /// RECORD/2026-12-15.song-classification.WIP.md).
     #[serde(skip_serializing_if = "Option::is_none")]
     classification: Option<Summary>,
@@ -272,6 +272,8 @@ impl TrackJson {
     fn of(song: Listed, path: String, analysis: Option<&Analysis>) -> TrackJson {
         let tagged = Classified {
             bpm: song.fields.bpm.clone(),
+            key: song.fields.key.clone(),
+            style: song.fields.style.clone(),
             ..Classified::default()
         };
         let classification = Some(Summary::of(&tagged, analysis)).filter(|found| !found.is_empty());

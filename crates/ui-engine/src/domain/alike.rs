@@ -11,12 +11,21 @@ fn names(list: &str) -> Vec<String> {
     list.split(';').map(fold_text).filter(|name| !name.is_empty()).collect()
 }
 
+/// A song's genres, ID3v1's numbers named (`(9)`: "metal"), folded.
+pub fn genres_of(list: &str) -> Vec<String> {
+    jackbird_id3::genres(list)
+        .iter()
+        .map(|name| fold_text(name))
+        .filter(|name| !name.is_empty())
+        .collect()
+}
+
 /// What a track tells of how it sounds: its tags' genres, year and artist, its classification.
 pub fn song_of(track: &Track) -> Song {
     let found = track.classification.as_ref();
     let artist = fold_text(&track.metadata.artist);
     Song {
-        genres: names(&track.metadata.genre),
+        genres: genres_of(&track.metadata.genre),
         styles: found
             .and_then(|found| found.style.as_deref())
             .map(names)
@@ -32,7 +41,7 @@ pub fn song_of(track: &Track) -> Song {
 
 /// Whether a track can be compared at all: it has genres, or a classification.
 pub fn comparable(track: &Track) -> bool {
-    track.classification.is_some() || !names(&track.metadata.genre).is_empty()
+    track.classification.is_some() || !genres_of(&track.metadata.genre).is_empty()
 }
 
 /// The tracks as songs to compare, in their order.
@@ -94,6 +103,9 @@ mod tests {
         assert_eq!(song.year, Some(1999));
         assert_eq!(song.artist.as_deref(), Some("artist a"));
         assert_eq!(song.energy, Some(-10.0));
+        // ID3v1's numbers, named.
+        let numbered = song_of(&track("b", "(9); 17; (20)Alternative", None, None, None));
+        assert_eq!(numbered.genres, ["metal", "rock", "alternative"]);
         let bare = song_of(&Track::default());
         assert_eq!(bare, Song::default());
     }

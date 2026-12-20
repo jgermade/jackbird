@@ -3,7 +3,8 @@
 //!
 //! - `bpm:128` (127.5 to 128.5), `bpm:120-128`, `bpm:140-` (140 or more), `bpm:-90`.
 //! - `key:8A` or `key:Am`: the same key either way, on the Camelot wheel (`key:a#m` is `key:bbm`).
-//! - `genre:house`, `style:"deep house"`: one of the song's genres or styles has the words.
+//! - `genre:house`, `style:"deep house"`: one of the song's genres or styles has the words (ID3v1's
+//!   numbered genres by their names: `(9)` is `genre:metal`).
 //!
 //! A song's tempo is its classification's (its tag's, else its analysis'), else its tag's; its key,
 //! its classification's. A filter that cannot be read (`bpm:fast`) stays a word.
@@ -198,7 +199,9 @@ pub fn passes(track: &Track, filters: &[Filter]) -> bool {
     filters.iter().all(|filter| match filter {
         Filter::Bpm(from, to) => bpm_of(track).is_some_and(|bpm| bpm >= *from && bpm <= *to),
         Filter::Key(camelot) => camelot_of_track(track).as_ref() == Some(camelot),
-        Filter::Genre(words) => listed_has(&track.metadata.genre, words),
+        Filter::Genre(words) => super::alike::genres_of(&track.metadata.genre)
+            .iter()
+            .any(|name| format!(" {name} ").contains(&format!(" {words} "))),
         Filter::Style(words) => track
             .classification
             .as_ref()
@@ -293,6 +296,17 @@ mod tests {
         assert!(passes_of(&tagged, "bpm:100"));
         assert!(!passes_of(&tagged, "key:8A"));
         assert!(!passes_of(&tagged, "style:house"));
+        // ID3v1's numbered genres, by their names.
+        let numbered = Track {
+            metadata: TrackMetadata {
+                genre: "(9); (20)Alternative".into(),
+                ..TrackMetadata::default()
+            },
+            ..Track::default()
+        };
+        assert!(passes_of(&numbered, "genre:metal"));
+        assert!(passes_of(&numbered, "genre:alternative"));
+        assert!(!passes_of(&numbered, "genre:9"));
     }
 
     fn passes_of(track: &Track, query: &str) -> bool {

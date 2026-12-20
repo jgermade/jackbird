@@ -2568,6 +2568,7 @@ dependencies = [
  "icu_normalizer",
  "icu_properties",
  "jackbird-alike",
+ "jackbird-id3",
  "jackbird-pattern",
  "serde",
  "serde_json",

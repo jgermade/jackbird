@@ -13,7 +13,7 @@ const UPLOADS_AT_ROOT: &str = "uploads-at-root";
 
 impl Library {
     /// Whether a migration was done, by its name.
-    fn migrated(&self, name: &str) -> Result<bool, Error> {
+    pub(crate) fn migrated(&self, name: &str) -> Result<bool, Error> {
         let db = self.db();
         db.execute_batch("create table if not exists migrations (name text primary key, at integer not null)")
             .map_err(store_error)?;
@@ -23,7 +23,7 @@ impl Library {
         .map_err(store_error)
     }
 
-    fn mark_migrated(&self, name: &str) -> Result<(), Error> {
+    pub(crate) fn mark_migrated(&self, name: &str) -> Result<(), Error> {
         self.db()
             .execute(
                 "insert or ignore into migrations (name, at) values (?1, ?2)",

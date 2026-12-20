@@ -159,6 +159,10 @@ impl Service {
             if let Err(error) = library.uploads_to_root() {
                 eprintln!("jackbird-service: the uploads could not move to their library's root: {error}");
             }
+            // The file's key and style, kept since 2026-12-20: once, read from the blobs before.
+            if let Err(error) = library.keys_and_styles() {
+                eprintln!("jackbird-service: the songs' keys and styles could not be read: {error}");
+            }
             // The catalogue by the convention, each one's places kept as their names (2026-12-17):
             // once there are shelves.
             if owner.is_some()

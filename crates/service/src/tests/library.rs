@@ -867,6 +867,54 @@ async fn import_music(app: &Router, owner: &str, folder: &std::path::Path) {
     panic!("the import did not end");
 }
 
+/// A song tagged with a key and a style: `flac-full.flac`'s, alone in a folder.
+fn a_tagged_song(key: &str, style: &str) -> PathBuf {
+    let folder = scratch();
+    let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/tags");
+    let mut bytes = std::fs::read(fixtures.join("flac-full.flac")).unwrap();
+    let tail = bytes[bytes.len().saturating_sub(jackbird_tags::TAIL_LEN)..].to_vec();
+    let jackbird_tags::Layout::Known(layout) = jackbird_tags::layout(&bytes, &tail, bytes.len() as u64).unwrap() else {
+        panic!("no layout")
+    };
+    let edit = jackbird_tags::Edit {
+        key: Some(key.into()),
+        style: Some(style.into()),
+        ..jackbird_tags::Edit::default()
+    };
+    let splice = jackbird_tags::write_head(&bytes[layout.tags.start as usize..], &layout, &edit).unwrap();
+    bytes.splice(splice.replace.start as usize..splice.replace.end as usize, splice.with);
+    std::fs::write(folder.join("tagged.flac"), bytes).unwrap();
+    folder
+}
+
+#[tokio::test]
+async fn a_songs_tagged_key_and_style_go_with_its_classification() {
+    let library = jackbird_store::Library::open(&scratch()).unwrap();
+    let (service, app, _, [owner, ..]) = family_with(Some(library)).await;
+    // `11B`: not what the analysis finds in the fixture's audio (silence, or near it).
+    import_music(&app, &owner, &a_tagged_song("11B", "Deep House; Minimal")).await;
+    let listed = || async {
+        let (_, songs) = call(Method::GET, "/api/library/tracks")
+            .header("cookie", &owner)
+            .value(&app)
+            .await;
+        songs[0]["classification"].clone()
+    };
+    // Before it is analysed: the tags alone.
+    let found = listed().await;
+    assert_eq!(found["camelot"], "11B", "{found}");
+    assert_eq!(found["style"], "Deep House; Minimal", "{found}");
+    assert!(found.get("loudness").is_none(), "{found}");
+    // Analysed: the tags' key still, the analysis' measures beside it.
+    let catalogue = service.library.clone().unwrap();
+    let mut failed = std::collections::HashSet::new();
+    assert_eq!(crate::analyse::analyse_pending(&catalogue, &mut failed, || false), 1);
+    let found = listed().await;
+    assert_eq!(found["camelot"], "11B", "{found}");
+    assert_eq!(found["key"], "A", "{found}");
+    assert!(found["loudness"].is_number(), "{found}");
+}
+
 #[tokio::test]
 async fn the_whole_library_comes_in_one_answer_with_its_covers_by_reference() {
     let library = jackbird_store::Library::open(&scratch()).unwrap();

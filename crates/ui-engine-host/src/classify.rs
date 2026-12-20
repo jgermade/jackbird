@@ -281,7 +281,13 @@ mod tests {
             bpm: "128".into(),
             ..Classified::default()
         };
-        assert_eq!(classification_of(&rounds, Some(&analysis)).bpm, Some(127.96));
+        let found = classification_of(&rounds, Some(&analysis));
+        assert_eq!(found.bpm, Some(127.96));
+        // A text with no key: the analysis' (`Summary`, the service's rule too).
+        assert_eq!(
+            (found.key.as_deref(), found.camelot.as_deref()),
+            (Some("Am"), Some("8A"))
+        );
         // Nothing known: nothing said.
         assert_eq!(
             classification_of(&Classified::default(), None),
