@@ -24,9 +24,11 @@
   // stays as still as the ground's dots (the owner, 2026-12-20: "fijo en el fondo, igual que la
   // retícula"); lifted from the scroll's events, a frame behind it, only where the browser has none.
   //
-  // Clear of the hovering bird at the main area's bottom right (desktop.html): its pane's right
-  // `--perched-clear` kept free, the bird moved left out of it where there is room (the owner,
-  // 2026-12-20: "que el otro colibrí no se solape con el de final de lista").
+  // Where it rests (with the list at its end; none while the list fits its pane) is told as a
+  // `perched-spot` event, bubbling, its detail that box on the screen (`{ left, right, top,
+  // bottom }`, or null), when it changes: the hovering bird at the main area's bottom right
+  // (desktop.html) keeps out of it (the owner, 2026-12-20: "más natural, que el grande siempre
+  // evite el sitio donde estará el pequeño").
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
@@ -111,28 +113,31 @@
   }
   // Kept at the pane's foot: lifted by how far its box's bottom lies below it (never lowered); at
   // the scroll's top by the whole scroll, at its end not at all (`--reach`, for the scroll-driven
-  // move). And moved left out of the room `--perched-clear` keeps at the pane's right.
+  // move). Its resting place told (`perched-spot`) when it changes.
   let frame = 0
+  let told = ""
   const pin = () => {
     frame = 0
     const svg = $self(".perched-bird") as SVGElement | null
     const box = boxOf(svg)
     if (!svg || !box || !scroller) return
     svg.style.setProperty("--reach", `${scroller.scrollHeight - scroller.clientHeight}px`)
-    // The room read resolved to pixels, through a property with no other use here.
-    const clear = parseFloat(getComputedStyle(svg).scrollMarginRight) || 0
-    const pane = scroller.getBoundingClientRect()
-    const own = box.getBoundingClientRect()
-    const over = own.right - (pane.right - clear)
-    const left = Math.min(Math.max(0, over), Math.max(0, own.left - pane.left - 16))
-    svg.style.translate = left > 0 ? `${(-left).toFixed(1)}px 0` : ""
-    if (driven) return
     // Where its box's bottom is with the list at its end: what follows it (rows, the pane's
     // padding, room left for the player) kept below.
     const top = scroller.getBoundingClientRect().top + scroller.clientTop
-    const bottom = box.getBoundingClientRect().bottom
+    const own = box.getBoundingClientRect()
+    const bottom = own.bottom
     const after = scroller.scrollHeight - (bottom - top + scroller.scrollTop)
-    const lift = Math.min(0, top + scroller.clientHeight - after - bottom)
+    const rest = top + scroller.clientHeight - after
+    // Its resting place, as tall as it is drawn (its width's share), drawn or not yet.
+    const spot = overflowing ? { left: own.left, right: own.right, top: rest - (own.width * HEIGHT) / WIDTH, bottom: rest } : null
+    const said = spot ? [spot.left, spot.right, spot.top, spot.bottom].map((at) => Math.round(at)).join(",") : ""
+    if (said !== told) {
+      told = said
+      svg.dispatchEvent(new CustomEvent("perched-spot", { bubbles: true, detail: spot }))
+    }
+    if (driven) return
+    const lift = Math.min(0, rest - bottom)
     svg.style.transform = lift ? `translateY(${lift.toFixed(1)}px)` : ""
   }
   const follow = () => {
@@ -177,8 +182,6 @@
 <style scoped>
   .perched-bird { display: none; width: 100%; height: auto; fill: var(--mm-bird-rest, var(--mm-bird)); }
   .perched-bird.shown { display: block; }
-  /* The room to keep clear at the pane's right, read resolved (see `pin`). */
-  .perched-bird { scroll-margin-right: var(--perched-clear, 0px); }
   /* Lowered, the head's other pose: hidden but while it pecks. */
   .peck { opacity: 0; }
   /* With the scroll: at its top lifted by all of it, at its end where it lies; it stays put. */

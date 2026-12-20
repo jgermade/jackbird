@@ -251,12 +251,60 @@
     const height = entry?.target.getBoundingClientRect().height ?? 0
     document.documentElement.style.setProperty("--toast-lift", `calc(${Math.ceil(height)}px + var(--mm-space-3))`)
   })
+  // The hovering bird keeps out of the place the list's end bird rests in (perched-bird.html's
+  // `perched-spot`; the owner, 2026-12-20: "que el grande siempre evite el sitio donde estará el
+  // pequeño"): across from it, it rises over it, a gap between; its dots rise with it.
+  const GAP = 16
+  const spots = new Map<EventTarget, { left: number; right: number; top: number; bottom: number }>()
+  const avoidPerched = () => {
+    const main = $self(".main") as HTMLElement | null
+    const bird = $self(".main-bird") as HTMLElement | null
+    if (!main) return
+    const was = parseFloat(main.style.getPropertyValue("--main-bird-lift")) || 0
+    let rise = 0
+    if (bird) {
+      const box = bird.getBoundingClientRect()
+      const bottom = box.bottom + was
+      for (const [from, spot] of spots) {
+        if (!(from as Node).isConnected) {
+          spots.delete(from)
+          continue
+        }
+        if (spot.left - GAP < box.right && spot.right + GAP > box.left) rise = Math.max(rise, bottom - (spot.top - GAP))
+      }
+    }
+    if (Math.round(rise) !== Math.round(was)) main.style.setProperty("--main-bird-lift", `${Math.max(0, Math.round(rise))}px`)
+  }
+  // Run again when the main area or its bird changes size, or the bird comes (`split`).
+  let birdSeen: Element | null = null
+  const sizes = new ResizeObserver(() => avoidPerched())
+  const watchBird = () => {
+    const bird = $self(".main-bird")
+    if (bird && bird !== birdSeen) {
+      if (birdSeen) sizes.unobserve(birdSeen)
+      sizes.observe(bird)
+      birdSeen = bird
+    }
+    avoidPerched()
+  }
+  const perched = (event: Event) => {
+    const spot = (event as CustomEvent).detail
+    if (spot) spots.set(event.target as EventTarget, spot)
+    else spots.delete(event.target as EventTarget)
+    watchBird()
+  }
   void (async () => {
     await $mounted()
     const foot = $self(".bar") as HTMLElement | null
     if (foot) lift.observe(foot)
+    $self(".main")?.addEventListener("perched-spot", perched)
+    const main = $self(".main")
+    if (main) sizes.observe(main)
   })()
+  $: birdTick = (split, requestAnimationFrame(() => watchBird()))
   $destroyed(() => {
+    $self(".main")?.removeEventListener("perched-spot", perched)
+    sizes.disconnect()
     lift.disconnect()
     document.documentElement.style.removeProperty("--toast-lift")
   })
@@ -491,12 +539,11 @@
      its 30 pixels .375rem each, the dots anchored at its own corner, so one falls on every second pixel's
      centre; its darts go two pixels at a time and land on them again. Only the dots' layer moves: the
      shade under them stays at 0 0, or its repeat shows a dark band at the right and bottom edges. */
-  .main-bird { position: absolute; z-index: -1; right: var(--mm-space-6); bottom: calc(var(--mm-space-5) + var(--bar-h, 0px)); width: var(--main-bird-w); pointer-events: none; }
-  /* The list's end bird (perched-bird.html) kept out of its room: the bird's width, the room at its
-     right and a gap at its left (the owner, 2026-12-20: "que el otro colibrí no se solape"). */
+  .main-bird { position: absolute; z-index: -1; right: var(--mm-space-6); bottom: calc(var(--mm-space-5) + var(--bar-h, 0px) + var(--main-bird-lift, 0px)); width: var(--main-bird-w); pointer-events: none; }
+  /* Its width, and how far it rises over the list's end bird's place (`--main-bird-lift`, see
+     `avoidPerched`), its dots with it. */
   .main { --main-bird-w: 11.25rem; }
-  .main:has(> .main-bird) { --perched-clear: calc(var(--main-bird-w) + var(--mm-space-6) + var(--mm-space-4)); }
-  .main { background-position: right var(--mm-space-6) bottom calc(var(--mm-space-5) + var(--bar-h, 0px)), 0 0; }
+  .main { background-position: right var(--mm-space-6) bottom calc(var(--mm-space-5) + var(--bar-h, 0px) + var(--main-bird-lift, 0px)), 0 0; }
   .work { position: relative; height: 100%; min-height: 0; }
   .work:not(.sheet-pane) { padding-bottom: var(--bar-h, 0px); }
   .work.away { display: none; }
@@ -558,6 +605,6 @@
        every second pixel's centre still, anchored at the bird's corner as above. */
     .main { --main-bird-w: 7.5rem; }
     .main { background: var(--mm-main-fine); }
-    .main { background-position: right var(--mm-space-6) bottom calc(var(--mm-space-5) + var(--bar-h, 0px)), 0 0; }
+    .main { background-position: right var(--mm-space-6) bottom calc(var(--mm-space-5) + var(--bar-h, 0px) + var(--main-bird-lift, 0px)), 0 0; }
   }
 </style>
