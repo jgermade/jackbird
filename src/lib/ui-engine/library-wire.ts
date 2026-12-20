@@ -344,6 +344,8 @@ export type LibraryIntent =
   | { type: "restorePlayback"; saved?: string | null }
   | { type: "restorePreferences"; saved: Record<string, unknown> }
   | ({ type: "prefer" } & PreferencesChange)
+  /** The search kept as a smart list (2d), named as it is written. */
+  | { type: "saveSmartList" }
   | { type: "trackProgress"; key: string; at: number; length: number }
   | { type: "flushMeta"; root: string }
   | { type: "showTrack"; root: string; track: string; details?: boolean }
@@ -517,7 +519,12 @@ export type Preferences = {
   dropReadPattern: string;
   dropCompilationPattern: string;
   lookupSources: LookupSource[];
+  /** The smart lists (2d): searches kept by name, shown in every root's Lists. */
+  smartLists: SmartList[];
 };
+
+/** A smart list: a search kept by name (domain/lists.rs). */
+export type SmartList = { name: string; query: string };
 
 /** What `prefer` changes: the fields given (`showView`: one view's key on or off; the last one shown stays). */
 export type PreferencesChange = Partial<Preferences> & {
@@ -742,7 +749,7 @@ export type SearchSuggestion = {
   query: string;
   text: string;
   label: string;
-  kind: "bpm" | "key" | "genre" | "style";
+  kind: "bpm" | "key" | "genre" | "style" | "energy" | "year" | "decade";
   name: boolean;
   count?: number;
 };
@@ -755,6 +762,8 @@ export type SearchView = {
   results: SearchResult[];
   total: number;
   suggestions: SearchSuggestion[];
+  /** It can be kept as a smart list (2d): it has a filter, and no list keeps it yet. */
+  canSave: boolean;
 };
 
 /** What changed of the active root's shelf (a part left out is as it was; another root, every part). */
@@ -822,7 +831,7 @@ export type MenuFor =
   | { type: "album"; title: string; tracks: string[] }
   | {
       type: "list";
-      kind: "all" | "liked" | "playlist";
+      kind: "all" | "liked" | "playlist" | "smart";
       name: string;
       path?: string | null;
       tracks: string[];

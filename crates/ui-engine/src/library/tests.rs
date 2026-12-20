@@ -6640,3 +6640,86 @@ fn a_radio_goes_on_by_itself_and_ends_when_something_else_plays() {
     library.input(intent(Intent::QueueAt { at: 1 }));
     assert_eq!(queue(&library).0.len(), 2);
 }
+
+#[test]
+fn a_search_is_kept_as_a_smart_list_shown_in_lists_and_forgotten() {
+    let mut library = library();
+    library.input(intent(Intent::RestorePreferences {
+        saved: serde_json::json!({ "smartLists": [{ "name": "Rock", "query": "genre:rock" }, { "name": "", "query": "x" }] }),
+    }));
+    genred_root(
+        &mut library,
+        &[
+            ("A/a.mp3", "House", "One"),
+            ("A/b.mp3", "Rock", "Two"),
+            ("B/c.mp3", "Rock", "Three"),
+        ],
+    );
+    let kept = |output: &Output| {
+        output.patches.iter().find_map(|patch| match patch {
+            Patch::Preferences(preferences) => Some(preferences.smart_lists.clone()),
+            _ => None,
+        })
+    };
+    // The one kept is read back (the one with no name is not), and shown in Lists with its songs.
+    let output = library.input(intent(Intent::SetView {
+        view: LibraryView::Playlists,
+    }));
+    let rows = shelf(&output).and_then(|shelf| shelf.rows.clone()).expect("the rows");
+    let list = rows
+        .iter()
+        .find(|row| row.key == "@smart:Rock")
+        .expect("the smart list");
+    assert_eq!(
+        list.track_ids.as_deref(),
+        Some(&["A/b.mp3".to_string(), "B/c.mp3".into()][..])
+    );
+    let cards = shelf(&output).and_then(|shelf| shelf.lists.clone()).expect("the cards");
+    assert!(
+        cards
+            .iter()
+            .any(|card| card.key == "@smart:Rock" && card.kind == ListKind::Smart)
+    );
+
+    // A search with a filter can be kept; then it is, said and sent with the preferences.
+    let output = search(&mut library, "genre:house");
+    assert!(searched(&output).unwrap().can_save);
+    let output = library.input(intent(Intent::SaveSmartList));
+    assert!(
+        output
+            .patches
+            .iter()
+            .any(|patch| matches!(patch, Patch::Toast(text) if text.key == "smart.saved"))
+    );
+    let lists = kept(&output).expect("kept");
+    assert_eq!(
+        lists.iter().map(|list| list.query.as_str()).collect::<Vec<_>>(),
+        ["genre:rock", "genre:house"]
+    );
+    assert!(!searched(&output).expect("the search again").can_save, "kept already");
+    let output = search(&mut library, "two");
+    assert!(
+        !searched(&output).unwrap().can_save,
+        "words alone are a search, not a list"
+    );
+
+    // Forgotten from its card's menu.
+    menu(
+        &mut library,
+        MenuFor::List {
+            kind: ListKind::Smart,
+            name: "Rock".into(),
+            path: None,
+            tracks: vec![],
+        },
+        editor(),
+    );
+    let output = library.input(intent(Intent::ChooseMenu {
+        id: "deleteSmart".into(),
+    }));
+    let lists = kept(&output).expect("kept");
+    assert_eq!(
+        lists.iter().map(|list| list.name.as_str()).collect::<Vec<_>>(),
+        ["genre:house"]
+    );
+}

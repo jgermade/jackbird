@@ -499,7 +499,7 @@ export type ListEntry = {
 export type ListCard = {
   key: string;
   name: string;
-  kind: "all" | "liked" | "playlist";
+  kind: "all" | "liked" | "playlist" | "smart";
   /** A playlist's file (the liked songs' too); none for "All songs". */
   path?: string;
   entries: ListEntry[];

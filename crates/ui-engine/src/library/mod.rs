@@ -843,6 +843,8 @@ pub enum Intent {
     },
     /// Some preferences changed: the fields given.
     Prefer(PreferencesChange),
+    /// The search kept as a smart list (2d), named as it is written.
+    SaveSmartList,
     /// Where the player is in the track it holds (`root:track`), and the track's length (0 while
     /// unknown): what counts a play, and where the music is.
     TrackProgress {
@@ -2134,6 +2136,7 @@ impl Library {
             Intent::RestorePlayback { saved } => self.restore_playback(saved.as_deref()),
             Intent::RestorePreferences { saved } => self.restore_preferences(&saved),
             Intent::Prefer(change) => self.prefer(change),
+            Intent::SaveSmartList => self.save_smart_list(),
             Intent::TrackProgress { key, at, length } => self.track_progress(&key, at, length, requests),
             Intent::SaveTags {
                 job,

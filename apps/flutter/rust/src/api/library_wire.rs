@@ -14,6 +14,7 @@ pub use jackbird_ui_engine::domain::levels::Levels;
 pub use jackbird_ui_engine::domain::lists::ListCard;
 pub use jackbird_ui_engine::domain::lists::ListEntry;
 pub use jackbird_ui_engine::domain::lists::ListKind;
+pub use jackbird_ui_engine::domain::lists::SmartList;
 pub use jackbird_ui_engine::domain::lookup::LookupChange;
 pub use jackbird_ui_engine::domain::lookup::LookupField;
 pub use jackbird_ui_engine::domain::lookup::LookupSource;
@@ -484,6 +485,17 @@ pub enum _ListKind {
     Liked,
     /// A playlist.
     Playlist,
+    /// A smart list: a search kept.
+    Smart,
+}
+
+/// A smart list: a search kept by name.
+#[frb(mirror(SmartList))]
+pub struct _SmartList {
+    /// Its name.
+    pub name: String,
+    /// The search, as typed.
+    pub query: String,
 }
 
 /// A list as Details shows it.
@@ -685,6 +697,8 @@ pub struct _SearchView {
     pub total: u32,
     /// What the filter being written can be, or the filters a word begins.
     pub suggestions: Vec<SearchSuggestion>,
+    /// It can be kept as a smart list: it has a filter, and no list keeps it yet.
+    pub can_save: bool,
 }
 
 /// One suggestion of the search's (`SearchSuggestion`).
@@ -715,6 +729,12 @@ pub enum _SuggestionKind {
     Genre,
     /// A style.
     Style,
+    /// An energy's third.
+    Energy,
+    /// A year.
+    Year,
+    /// A decade.
+    Decade,
 }
 
 /// A song of a group of copies.
@@ -2177,6 +2197,8 @@ pub struct _Preferences {
     pub drop_compilation_pattern: String,
     /// Where the album lookup looks.
     pub lookup_sources: Vec<LookupSource>,
+    /// The smart lists: searches kept by name.
+    pub smart_lists: Vec<SmartList>,
 }
 
 /// What `prefer` changes: the fields given.

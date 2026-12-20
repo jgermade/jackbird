@@ -653,6 +653,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<SharedShelf> dco_decode_list_shared_shelf(dynamic raw);
 
   @protected
+  List<SmartList> dco_decode_list_smart_list(dynamic raw);
+
+  @protected
   List<SoundFact> dco_decode_list_sound_fact(dynamic raw);
 
   @protected
@@ -1083,6 +1086,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SignInStep dco_decode_sign_in_step(dynamic raw);
+
+  @protected
+  SmartList dco_decode_smart_list(dynamic raw);
 
   @protected
   SmtpShown dco_decode_smtp_shown(dynamic raw);
@@ -1857,6 +1863,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<SharedShelf> sse_decode_list_shared_shelf(SseDeserializer deserializer);
 
   @protected
+  List<SmartList> sse_decode_list_smart_list(SseDeserializer deserializer);
+
+  @protected
   List<SoundFact> sse_decode_list_sound_fact(SseDeserializer deserializer);
 
   @protected
@@ -2355,6 +2364,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SignInStep sse_decode_sign_in_step(SseDeserializer deserializer);
+
+  @protected
+  SmartList sse_decode_smart_list(SseDeserializer deserializer);
 
   @protected
   SmtpShown sse_decode_smtp_shown(SseDeserializer deserializer);
@@ -3371,6 +3383,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_smart_list(
+    List<SmartList> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_sound_fact(
     List<SoundFact> self,
     SseSerializer serializer,
@@ -3972,6 +3990,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_sign_in_step(SignInStep self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_smart_list(SmartList self, SseSerializer serializer);
 
   @protected
   void sse_encode_smtp_shown(SmtpShown self, SseSerializer serializer);

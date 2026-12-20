@@ -613,6 +613,9 @@ sealed class LibraryIntent with _$LibraryIntent {
   const factory LibraryIntent.prefer(PreferencesChange field0) =
       LibraryIntent_Prefer;
 
+  /// The search kept as a smart list (2d), named as it is written.
+  const factory LibraryIntent.saveSmartList() = LibraryIntent_SaveSmartList;
+
   /// The answer about a disc waiting to replace the queue (none: nothing changes).
   const factory LibraryIntent.answerReplace({
     /// Keep, save first, or replace.

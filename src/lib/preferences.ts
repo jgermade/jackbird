@@ -161,8 +161,20 @@ export function preferencesKept(): Record<string, unknown> {
     dropPattern: readStored(STORAGE_KEYS.dropPattern),
     dropReadPattern: readStored(STORAGE_KEYS.dropReadPattern),
     dropCompilationPattern: readStored(STORAGE_KEYS.dropCompilationPattern),
-    lookupSources: readStored(STORAGE_KEYS.lookupSources)
+    lookupSources: readStored(STORAGE_KEYS.lookupSources),
+    smartLists: storedJson(STORAGE_KEYS.smartLists)
   };
+}
+
+/** A JSON value kept under `key`; none when there is none, or it is not JSON (the engine reads it leniently). */
+function storedJson(key: string): unknown {
+  const text = readStored(key);
+  if (!text) return undefined;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
 }
 
 /** Keeps `value` under `key` ("" forgets it), unless it is kept already. */
@@ -215,6 +227,7 @@ export function followPreferences(sent: Preferences): void {
   keep(STORAGE_KEYS.dropReadPattern, sent.dropReadPattern);
   keep(STORAGE_KEYS.dropCompilationPattern, sent.dropCompilationPattern);
   keep(STORAGE_KEYS.lookupSources, sent.lookupSources.join(","));
+  keep(STORAGE_KEYS.smartLists, sent.smartLists?.length ? JSON.stringify(sent.smartLists) : "");
 }
 
 /** Deck's look, or Colibrí's. */

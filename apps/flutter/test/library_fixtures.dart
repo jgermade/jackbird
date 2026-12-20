@@ -373,4 +373,5 @@ Preferences preferences({
   dropReadPattern: '%artist% - %album%/%track% %title%',
   dropCompilationPattern: '_compilations/%album%/%track% %title%',
   lookupSources: const [LookupSource.musicbrainz, LookupSource.discogs],
+  smartLists: const [],
 );

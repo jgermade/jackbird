@@ -19,7 +19,7 @@ use super::playlist::Change;
 use super::shelf::{Group, How, ToPlay};
 use super::{DialogTab, PlaylistMode};
 use super::{Library, Patch, Request};
-use crate::domain::lists::ListKind;
+use crate::domain::lists::{ListKind, SMART_KEY};
 use crate::domain::roles::Role;
 use crate::domain::tracks::order_detail_playlist;
 use crate::domain::types::TreeRowKind;
@@ -424,7 +424,12 @@ impl Library {
     fn row_menu(&self, key: &str, facts: &MenuFacts) -> Vec<MenuItem> {
         let Some(row) = self.row_of(key) else { return Vec::new() };
         if row.kind == Some(TreeRowKind::Album) {
-            return self.allowed(self.folder_menu(row.playlist.is_some()));
+            let mut items = self.allowed(self.folder_menu(row.playlist.is_some()));
+            // A smart list's (2d): forgotten here too.
+            if key.starts_with(SMART_KEY) {
+                items.push(danger(ruled(item("deleteSmart", Text::new("menu.deleteSmartList")))));
+            }
+            return items;
         }
         let entry = match (&row.playlist, row.playlist_index) {
             (Some(path), Some(index)) => {
@@ -659,6 +664,11 @@ impl Library {
         let Some(row) = self.row_of(key) else { return };
         if row.kind == Some(TreeRowKind::Album) {
             match (&row.playlist, id) {
+                (_, "deleteSmart") => {
+                    if let Some(name) = key.strip_prefix(SMART_KEY) {
+                        self.delete_smart_list(name);
+                    }
+                }
                 (Some(path), "delete") => self.open_playlist_dialog(
                     PlaylistMode::Delete,
                     Some(root.into()),
@@ -734,6 +744,7 @@ impl Library {
                 }
             }
             "radio" => self.start_radio(root, tracks, Text::plain(name), false),
+            "deleteSmart" => self.delete_smart_list(name),
             "renameList" | "delete" => {
                 let mode = if id == "delete" {
                     PlaylistMode::Delete
@@ -782,6 +793,9 @@ fn list_menu(kind: ListKind, none: bool) -> Vec<MenuItem> {
     items.push(export);
     if playlist {
         items.push(danger(ruled(item("delete", Text::new("menu.deletePlaylist")))));
+    }
+    if kind == ListKind::Smart {
+        items.push(danger(ruled(item("deleteSmart", Text::new("menu.deleteSmartList")))));
     }
     items
 }

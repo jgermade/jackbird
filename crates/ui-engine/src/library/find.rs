@@ -89,6 +89,9 @@ pub struct SearchView {
     /// begins (domain/suggest.rs).
     #[serde(default)]
     pub suggestions: Vec<SearchSuggestion>,
+    /// It can be kept as a smart list (2d): it has a filter, and no list keeps it yet.
+    #[serde(default)]
+    pub can_save: bool,
 }
 
 /// A thing searched, folded once (what it is, by its place beside it).
@@ -287,6 +290,7 @@ impl Library {
             albums: groups(&index.albums),
             results: songs.into_iter().map(|at| result_of(&root.tracks[at])).collect(),
             total: total as u32,
+            can_save: self.can_save_smart(&query),
             query,
             suggestions: suggested,
         }

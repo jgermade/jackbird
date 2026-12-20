@@ -608,6 +608,8 @@ pub enum LibraryIntent {
     },
     /// Some preferences changed: the fields given.
     Prefer(PreferencesChange),
+    /// The search kept as a smart list (2d), named as it is written.
+    SaveSmartList,
     /// The answer about a disc waiting to replace the queue (none: nothing changes).
     AnswerReplace {
         /// Keep, save first, or replace.
@@ -988,6 +990,7 @@ impl From<LibraryIntent> for Intent {
                 saved: serde_json::from_str(&saved).unwrap_or_default(),
             },
             LibraryIntent::Prefer(change) => Intent::Prefer(change),
+            LibraryIntent::SaveSmartList => Intent::SaveSmartList,
             LibraryIntent::AnswerReplace { choice } => Intent::AnswerReplace { choice },
             LibraryIntent::RemoveFromQueue { at } => Intent::RemoveFromQueue { at },
             LibraryIntent::MoveInQueue { from, to, queued } => Intent::MoveInQueue { from, to, queued },

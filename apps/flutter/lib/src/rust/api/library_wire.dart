@@ -1631,6 +1631,9 @@ enum ListKind {
 
   /// A playlist.
   playlist,
+
+  /// A smart list: a search kept.
+  smart,
 }
 
 /// The interface's look: Deck, or Colibrí (the page's for now; Flutter keeps Deck).
@@ -2691,6 +2694,9 @@ class Preferences {
   /// Where the album lookup looks.
   final List<LookupSource> lookupSources;
 
+  /// The smart lists: searches kept by name.
+  final List<SmartList> smartLists;
+
   const Preferences({
     required this.look,
     required this.tone,
@@ -2716,6 +2722,7 @@ class Preferences {
     required this.dropReadPattern,
     required this.dropCompilationPattern,
     required this.lookupSources,
+    required this.smartLists,
   });
 
   @override
@@ -2743,7 +2750,8 @@ class Preferences {
       dropPattern.hashCode ^
       dropReadPattern.hashCode ^
       dropCompilationPattern.hashCode ^
-      lookupSources.hashCode;
+      lookupSources.hashCode ^
+      smartLists.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -2773,7 +2781,8 @@ class Preferences {
           dropPattern == other.dropPattern &&
           dropReadPattern == other.dropReadPattern &&
           dropCompilationPattern == other.dropCompilationPattern &&
-          lookupSources == other.lookupSources;
+          lookupSources == other.lookupSources &&
+          smartLists == other.smartLists;
 }
 
 /// What `prefer` changes: the fields given.
@@ -3678,6 +3687,9 @@ class SearchView {
   /// What the filter being written can be, or the filters a word begins.
   final List<SearchSuggestion> suggestions;
 
+  /// It can be kept as a smart list: it has a filter, and no list keeps it yet.
+  final bool canSave;
+
   const SearchView({
     required this.query,
     required this.artists,
@@ -3685,6 +3697,7 @@ class SearchView {
     required this.results,
     required this.total,
     required this.suggestions,
+    required this.canSave,
   });
 
   @override
@@ -3694,7 +3707,8 @@ class SearchView {
       albums.hashCode ^
       results.hashCode ^
       total.hashCode ^
-      suggestions.hashCode;
+      suggestions.hashCode ^
+      canSave.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -3706,7 +3720,8 @@ class SearchView {
           albums == other.albums &&
           results == other.results &&
           total == other.total &&
-          suggestions == other.suggestions;
+          suggestions == other.suggestions &&
+          canSave == other.canSave;
 }
 
 @freezed
@@ -3993,6 +4008,28 @@ enum SignInStep {
   code,
 }
 
+/// A smart list: a search kept by name.
+class SmartList {
+  /// Its name.
+  final String name;
+
+  /// The search, as typed.
+  final String query;
+
+  const SmartList({required this.name, required this.query});
+
+  @override
+  int get hashCode => name.hashCode ^ query.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SmartList &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          query == other.query;
+}
+
 /// Email as the service shows it (its password never: only whether there is one).
 class SmtpShown {
   /// The server.
@@ -4122,6 +4159,15 @@ enum SuggestionKind {
 
   /// A style.
   style,
+
+  /// An energy's third.
+  energy,
+
+  /// A year.
+  year,
+
+  /// A decade.
+  decade,
 }
 
 /// What a drop's root is.

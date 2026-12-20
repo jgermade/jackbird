@@ -14,7 +14,9 @@ use crate::domain::folders::without_songs;
 use crate::domain::follow::{Opened, by_caret, follow_folder, one_top_open};
 use crate::domain::levels::{Levels, levels_of, open_on_entering, open_on_leaving};
 use crate::domain::lists::AUTO_KEY;
-use crate::domain::lists::{ListCard, ListLabels, list_cards, moment_card};
+use crate::domain::lists::{
+    ListCard, ListKind, ListLabels, list_cards, moment_card, smart_card, smart_key, smart_songs,
+};
 use crate::domain::scope::{Crumb, Scope, ScopedRoot, detail_scope, scope_crumbs};
 use crate::domain::selection::{Mode, Selection, next_selection, select_many};
 use crate::domain::tracks::collect_folder_paths;
@@ -284,6 +286,24 @@ impl Library {
                 .unwrap_or(rows.len());
             rows.splice(at..at, list_rows(&like_key(&like.seed), &like.label, &tracks, expanded));
         }
+        // The smart lists (2d), after it, each with the songs its search finds here.
+        if view == LibraryView::Playlists {
+            let at = rows
+                .iter()
+                .position(|row| row.depth == 0 && row.playlist.is_some())
+                .unwrap_or(rows.len());
+            let smart: Vec<TreeRow> = self
+                .prefs
+                .now
+                .smart_lists
+                .iter()
+                .flat_map(|list| {
+                    let tracks = smart_songs(&root.tracks, &list.query);
+                    list_rows(&smart_key(&list.name), &list.name, &tracks, expanded)
+                })
+                .collect();
+            rows.splice(at..at, smart);
+        }
         rows
     }
 
@@ -399,17 +419,32 @@ impl Library {
                 auto: self.settings.labels.auto(),
             };
             let chosen = group.map(|group| group.key.as_str());
-            // "More like this" (2b), when it is the one chosen: its card alone.
-            match root
-                .like
-                .as_ref()
-                .filter(|like| Some(like_key(&like.seed).as_str()) == chosen)
-            {
-                Some(like) => {
-                    let tracks = like_tracks(root, like);
-                    vec![moment_card(&like_key(&like.seed), &like.label, &tracks)]
+            // "More like this" (2b) and the smart lists (2d): the one chosen alone, or all of them
+            // after the automatic lists.
+            let mut extra: Vec<ListCard> = Vec::new();
+            if let Some(like) = &root.like {
+                extra.push(moment_card(
+                    &like_key(&like.seed),
+                    &like.label,
+                    &like_tracks(root, like),
+                ));
+            }
+            for list in &self.prefs.now.smart_lists {
+                extra.push(smart_card(list, &smart_songs(&root.tracks, &list.query)));
+            }
+            match extra.iter().position(|card| Some(card.key.as_str()) == chosen) {
+                Some(at) => vec![extra.swap_remove(at)],
+                None => {
+                    let mut cards = list_cards(&root.tracks, &root.playlists, &labels, chosen, &*self.collator);
+                    if chosen.is_none() || cards.len() > 1 {
+                        let at = cards
+                            .iter()
+                            .position(|card| matches!(card.kind, ListKind::Liked | ListKind::Playlist))
+                            .unwrap_or(cards.len());
+                        cards.splice(at..at, extra);
+                    }
+                    cards
                 }
-                None => list_cards(&root.tracks, &root.playlists, &labels, chosen, &*self.collator),
             }
         } else {
             Vec::new()
