@@ -117,3 +117,51 @@ fn a_song_landing_on_a_server_is_written_aside_with_its_tags_then_sent() {
     ));
     let _ = std::fs::remove_dir_all(aside);
 }
+
+#[test]
+fn a_song_of_a_server_s_folder_into_one_s_music_there_is_asked_of_the_server() {
+    let covers = scratch("copy-in-covers");
+    std::fs::write(covers.join("kept.png"), [1u8, 2, 3]).unwrap();
+    let (metadata, _) = tags_of(&fixtures().join("flac-full.flac")).unwrap();
+    let mut tags = engine_of(&metadata).unwrap();
+    tags.title = "Copied".into();
+    tags.cover_data_url = Some("jackbird-cover:kept.png".into());
+    let body = copy_in_body(
+        "/srv/music",
+        "A/song.flac",
+        "Artist/Copied.flac",
+        &tags,
+        std::slice::from_ref(&covers),
+    )
+    .unwrap();
+    assert_eq!(body["root"], "/srv/music");
+    assert_eq!(body["path"], "A/song.flac");
+    assert_eq!(body["to"], "Artist/Copied.flac");
+    assert_eq!(body["tags"]["title"], "Copied");
+    // The cover by reference sent as the picture; one not found leaves the file's.
+    assert_eq!(body["tags"]["coverDataUrl"], "data:image/png;base64,AQID");
+    tags.cover_data_url = Some("jackbird-cover:nowhere.jpg".into());
+    let body = copy_in_body(
+        "/srv/music",
+        "A/song.flac",
+        "B.flac",
+        &tags,
+        std::slice::from_ref(&covers),
+    )
+    .unwrap();
+    assert!(body["tags"]["coverDataUrl"].is_null());
+
+    // The server's answers, as the song landed.
+    let answer = |json: &str| copied_in(&serde_json::from_str(json).unwrap());
+    assert_eq!(
+        answer(r#"{"result":"added","path":"B.flac"}"#),
+        copied(CopyResult::Added, "")
+    );
+    assert_eq!(answer(r#"{"result":"suggested"}"#), copied(CopyResult::Added, ""));
+    assert_eq!(answer(r#"{"result":"existing"}"#), copied(CopyResult::Existing, ""));
+    assert_eq!(
+        answer(r#"{"result":"unreadable","why":"not a song"}"#),
+        copied(CopyResult::Failed, "not a song")
+    );
+    let _ = std::fs::remove_dir_all(covers);
+}
