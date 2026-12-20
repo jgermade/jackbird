@@ -12,7 +12,13 @@
   // salga el último elemento, y solamente si el contenido desborda"): where its box starts lies past
   // the pane's room (its nearest scrolling ancestor, less the padding at its end); else not drawn,
   // its box keeping no room. Now and then (every eight to fourteen seconds) it pecks twice at its
-  // twig: the bird tipped forward on its feet, the twig still; not with reduced motion.
+  // twig: only its head nods down (the owner, 2026-12-20: "debería estar fijo en el fondo, y en la
+  // animación mover sólo la cabeza"), the body and the twig still; not with reduced motion.
+  //
+  // Fixed on the pane's ground, not scrolling with the list (the owner, 2026-12-20: "que no se
+  // mueva con el scroll"): drawn where it is with the list at its end, seen only
+  // through its own box, which clips it; the list's end scrolling up uncovers it where it stays,
+  // and with the list at its end it is in its box. Its box (`.end`) clips: `overflow: clip`.
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
@@ -40,9 +46,17 @@
   const WIDTH = ROWS[0].length
   const HEIGHT = ROWS.length
   const PIXELS = ROWS.flatMap((row, y) => Array.from(row).flatMap((cell, x) => (cell === "#" ? [{ x, y }] : [])))
-  // The bird (down to its feet, row 10) and the twig with its leaf (rows 11 on).
-  const BIRD = PIXELS.filter((pixel) => pixel.y <= 10)
+  // The head with its beak (rows 0 to 2), the rest of the bird (down to its feet, row 10) and the
+  // twig with its leaf (rows 11 on).
+  const HEAD = PIXELS.filter((pixel) => pixel.y <= 2)
+  const BIRD = PIXELS.filter((pixel) => pixel.y > 2 && pixel.y <= 10)
   const TWIG = PIXELS.filter((pixel) => pixel.y > 10)
+  // The head pecking, drawn as its own pose (a turned block of pixels would lose its grid): a row
+  // lower and the beak down at the twig, slanted.
+  const PECK = [
+    ...HEAD.filter((pixel) => pixel.x >= 9).map((pixel) => ({ x: pixel.x, y: pixel.y + 1 })),
+    ...[8, 7, 6, 5, 4, 3, 2].map((x, step) => ({ x, y: 4 + step }))
+  ]
   // Each one's own pace, so two birds never peck together.
   const pace = `--peck-every: ${(8 + Math.random() * 6).toFixed(1)}s; --peck-delay: ${(-Math.random() * 8).toFixed(1)}s`
 
@@ -69,7 +83,28 @@
     const past = start > room + 1
     if (past !== overflowing) overflowing = past
   }
-  const watch = new ResizeObserver(() => measure())
+  // Kept at the pane's foot: lifted by how far its box's bottom lies below it (never lowered).
+  let frame = 0
+  const pin = () => {
+    frame = 0
+    const svg = $self(".perched-bird") as SVGElement | null
+    const box = boxOf(svg)
+    if (!svg || !box || !scroller) return
+    // Where its box's bottom is with the list at its end: what follows it (rows, the pane's
+    // padding, room left for the player) kept below.
+    const top = scroller.getBoundingClientRect().top + scroller.clientTop
+    const bottom = box.getBoundingClientRect().bottom
+    const after = scroller.scrollHeight - (bottom - top + scroller.scrollTop)
+    const lift = Math.min(0, top + scroller.clientHeight - after - bottom)
+    svg.style.transform = lift ? `translateY(${lift.toFixed(1)}px)` : ""
+  }
+  const follow = () => {
+    if (!frame) frame = requestAnimationFrame(pin)
+  }
+  const watch = new ResizeObserver(() => {
+    measure()
+    follow()
+  })
   void (async () => {
     await $mounted()
     const svg = $self(".perched-bird") as SVGElement | null
@@ -79,27 +114,40 @@
     for (const child of Array.from(scroller.children)) watch.observe(child)
     const holder = boxOf(svg)?.parentElement
     if (holder) watch.observe(holder)
+    scroller.addEventListener("scroll", follow, { passive: true })
     measure()
+    pin()
   })()
-  $destroyed(() => watch.disconnect())
+  $destroyed(() => {
+    watch.disconnect()
+    scroller?.removeEventListener("scroll", follow)
+    cancelAnimationFrame(frame)
+  })
 </script>
 
 <svg class="perched-bird" :class.shown="overflowing" :viewBox="`0 0 ${WIDTH} ${HEIGHT}`" :style="pace" aria-hidden="true" focusable="false">
-  <g class="bird"><rect :each="pixel in BIRD" :key="`${pixel.x}:${pixel.y}`" :x="pixel.x + .07" :y="pixel.y + .07" width=".86" height=".86" /></g>
+  <g class="head"><rect :each="pixel in HEAD" :key="`${pixel.x}:${pixel.y}`" :x="pixel.x + .07" :y="pixel.y + .07" width=".86" height=".86" /></g>
+  <g class="peck"><rect :each="pixel in PECK" :key="`${pixel.x}:${pixel.y}`" :x="pixel.x + .07" :y="pixel.y + .07" width=".86" height=".86" /></g>
+  <rect :each="pixel in BIRD" :key="`${pixel.x}:${pixel.y}`" :x="pixel.x + .07" :y="pixel.y + .07" width=".86" height=".86" />
   <rect :each="pixel in TWIG" :key="`${pixel.x}:${pixel.y}`" :x="pixel.x + .07" :y="pixel.y + .07" width=".86" height=".86" />
 </svg>
 
 <style scoped>
   .perched-bird { display: none; width: 100%; height: auto; fill: var(--mm-bird-rest, var(--mm-bird)); }
   .perched-bird.shown { display: block; }
-  /* The peck: tipped forward on its feet (16, 11) till the beak's tip meets the twig, twice, quick. */
-  .bird { transform-box: view-box; transform-origin: 16px 11px; animation: peck var(--peck-every, 10s) var(--peck-delay, 0s) infinite; }
-  @keyframes peck {
-    0%, 88% { transform: none; animation-timing-function: ease-in; }
-    90% { transform: rotate(-30deg); animation-timing-function: ease-out; }
-    92.5% { transform: rotate(-6deg); animation-timing-function: ease-in; }
-    94.5% { transform: rotate(-30deg); animation-timing-function: ease-out; }
-    97%, 100% { transform: none; }
+  /* The peck: the head swapped for its lowered pose and back, twice, quick (88% to 97% of each turn). */
+  .head, .peck { animation: var(--peck-every, 10s) var(--peck-delay, 0s) infinite step-end; }
+  .head { animation-name: head-up; }
+  .peck { animation-name: head-down; opacity: 0; }
+  @keyframes head-up {
+    0%, 97%, 100% { opacity: 1; }
+    89%, 94% { opacity: 0; }
+    92% { opacity: 1; }
   }
-  @media (prefers-reduced-motion: reduce) { .bird { animation: none; } }
+  @keyframes head-down {
+    0%, 97%, 100% { opacity: 0; }
+    89%, 94% { opacity: 1; }
+    92% { opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { .head, .peck { animation: none; } }
 </style>

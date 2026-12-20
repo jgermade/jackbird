@@ -273,7 +273,11 @@ async function console_(method, route, body) {
     await page.screenshot({ path: path.join(shots, "colibri-phone-library.png") });
     await enter("Music");
     deep = await levelsSettled();
-    check("Music entered: a second page in view, its level over it, its folders listed", deep.at === 1 && deep.current === 1 && deep.bars[1] === 1 && deep.rows[1] >= 20 && deep.inert[0], JSON.stringify(deep));
+    // What was open inside it is open again (the owner, 2026-12-19): F33, its page in view.
+    check("Music entered: F33, open inside it when it was left, open again, its page in view", deep.at === 2 && deep.current === 2 && deep.bars[2] === 2 && deep.inert[0], JSON.stringify(deep));
+    await page.locator(".colibri-phone .tree-pane .page.current .level").nth(1).locator(".back").click();
+    deep = await levelsSettled();
+    check("F33's ‹: Music's page in view, its level over it, its folders listed", deep.at === 1 && deep.current === 1 && deep.bars[1] === 1 && deep.rows[1] >= 20 && deep.inert[0], JSON.stringify(deep));
     now = await settled();
     check("still the list in view (the sheet not taken)", now.panes === 0, JSON.stringify(now));
     await enter("F20");
@@ -350,7 +354,7 @@ async function console_(method, route, body) {
     // Its rows' tiles as Deck's: a folder's icon in Files; in Albums an album's cover.
     const tiles = () => page.evaluate(() => [...document.querySelectorAll(".tree-list .nav-list c79-nav-row")].slice(0, 3).map((host) => (host.querySelector("img") ? "cover" : host.querySelector(".glyph") ? "icon" : "initial")));
     const filesTiles = await tiles();
-    await page.locator(".tree-list").locator("xpath=..").getByRole("tab", { name: "Albums", exact: true }).click();
+    await page.locator(".views:visible").getByRole("tab", { name: "Albums", exact: true }).click();
     await wait(1200);
     const albumTiles = await tiles();
     await page.screenshot({ path: path.join(shots, "colibri-desktop-albums.png") });
@@ -363,7 +367,7 @@ async function console_(method, route, body) {
     const gridTiles = await page.evaluate(() => document.querySelectorAll(".sheet .grid .album-tile").length);
     await page.screenshot({ path: path.join(shots, "colibri-desktop-all-albums.png") });
     check("Albums' first row is All albums, and shows a grid of covers", wholeLabel === "All albums" && gridTiles >= 1, JSON.stringify({ wholeLabel, gridTiles }));
-    await page.locator(".tree-list").locator("xpath=..").getByRole("tab", { name: "Files", exact: true }).click();
+    await page.locator(".views:visible").getByRole("tab", { name: "Files", exact: true }).click();
     await wait(1200);
     await page.setViewportSize({ width: 390, height: 844 });
     await wait(1500);

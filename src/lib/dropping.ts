@@ -24,7 +24,7 @@ import { library } from "./library";
 import { isDesktop } from "./platform";
 import { STORAGE_KEYS, readStored } from "./storage";
 import { readBlobTags, readTags, writeTags } from "./tags";
-import { uploadToLibrary } from "./sources/service";
+import { post, uploadToLibrary } from "./sources/service";
 import { act, dispatch, drops, job, onLand } from "./ui-engine/library";
 import type { DroppedSongIn, TagField } from "./ui-engine/library-wire";
 
@@ -319,6 +319,23 @@ onLand(async (effect) => {
   const fullAlready = full.get(effect.root);
   if (fullAlready) return { type: "copied", result: "failed", why: fullAlready };
   try {
+    // A folder the same server has open, into one's music there (the owner, 2026-12-20: "si tengo
+    // abierta una carpeta del mismo servidor, la copia a mi carpeta no debería pasar por la
+    // aplicación"): the server copies it, its tags written there; the bytes never come here.
+    if (song.type !== "dropped" && target.source.kind === "library" && target.source.server) {
+      const from = rootOf(song.root);
+      const server = target.source.server;
+      const serverRoot = from?.source.serverRoot;
+      if (from?.source.kind === "service" && serverRoot !== undefined && from.source.server?.address === server.address) {
+        const answer = await server.json<{ result: string; why?: string }>(
+          "library/copy-in",
+          post({ root: serverRoot, path: song.path, to: effect.path, tags: effect.tags })
+        );
+        if (answer.result === "added" || answer.result === "suggested") return { type: "copied", result: "added", why: "" };
+        if (answer.result === "existing") return { type: "copied", result: "existing", why: "" };
+        return { type: "copied", result: "failed", why: answer.why ?? "" };
+      }
+    }
     let bytes: Uint8Array;
     let size: number;
     if (song.type === "dropped") {

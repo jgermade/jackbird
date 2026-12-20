@@ -22,6 +22,7 @@
   const CatalogueHead = await import("./catalogue-head.html")
   const { ICONS } = await import("../../../theme/colibri/icons")
   const { dragRow } = await import("../../../theme/colibri/reorder")
+  const { upcomingMove, upcomingNudge } = await import("../../helpers/upcoming-move")
 
   const { t, tn } = await import("../../lib/i18n")
   const { can } = await import("../../lib/account")
@@ -193,6 +194,9 @@
   $: playing = entries.find((entry) => entry.state === "current") ?? null
   $: played = entries.filter((entry) => entry.state === "played")
   $: upcoming = entries.filter((entry) => entry.state === "queued" || entry.state === "suggested")
+  // The first suggested song, after ones queued on purpose: a line over it, "Suggested" (the owner,
+  // 2026-12-20: "no se distinguen bien los siguientes de los sugeridos").
+  const divideAt = (at: number): string => (at > 0 && upcoming[at]?.state === "suggested" && upcoming[at - 1]?.state !== "suggested" ? t("queue.suggested") : "")
 
   // The search (the owner, 2026-12-16: a key in the player bar, not a field in the sidebar): open, the
   // main area shows its field and what it finds in place of the panes (kept as they were, hidden); a
@@ -280,9 +284,12 @@
   const moveUpcoming = (event: PointerEvent) => {
     const list = upcoming
     const area = $self("aside.panel")
+    // Suggested songs keep their order: one only goes up among the queued ones, queued then.
+    const goes = (from: number, to: number) => upcomingMove(list, from, to)
     dragRow(event, (from, to) => {
-      if (list[from] && list[to]) moveInQueue(list[from].index, list[to].index)
-    }, area ? { area, removed: (at) => list[at] && removeFromQueue(list[at].index) } : undefined)
+      const move = goes(from, to)
+      if (move && list[from] && list[move.to]) moveInQueue(list[from].index, list[move.to].index, move.queued)
+    }, area ? { area, removed: (at) => list[at] && removeFromQueue(list[at].index) } : undefined, (from, to) => goes(from, to)?.to ?? null)
   }
   // Songs dragged onto the queue (the owner: "estaba pendiente poder arrastrar canciones
   // directamente a la cola"): a song, an album or a row of the catalogue (lib/queue-drop.ts), dropped
@@ -349,7 +356,8 @@
   requestAnimationFrame(() => requestAnimationFrame(barSized))
   const nudge = (at: number, by: number) => {
     const list = upcoming
-    if (list[at] && list[at + by]) moveInQueue(list[at].index, list[at + by].index)
+    const move = upcomingNudge(list, at, by < 0 ? -1 : 1)
+    if (move && list[at] && list[move.to]) moveInQueue(list[at].index, list[move.to].index, move.queued)
   }
 </script>
 
@@ -402,10 +410,10 @@
         <span :if="played.length > 0" class="mm-legend">{{ tn("colibri.played", played.length) }}</span>
         <div :if="played.length > 0" class="upcoming windowed"><QueueRow :each="entry in played" :key="`p${entry.index}`" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''" played @play="playAt(entry.index)" /></div>
         <span :if="playing" class="mm-legend">{{ t("colibri.nowPlaying") }}</span>
-        <QueueRow :if="playing" current :title="playing.title" :sub="subOf(playing)" :length="playing.duration" :cover="coverThumb(playing.cover, 40) ?? ''" />
+        <QueueRow :if="playing" current :title="playing.title" :sub="subOf(playing)" :length="playing.duration" :cover="coverThumb(playing.cover, 40) ?? ''" @play="togglePlay()" />
         <span :if="upcoming.length > 0" class="mm-legend">{{ tn("colibri.next", upcoming.length) }}</span>
         <div class="upcoming next windowed">
-          <QueueRow :each="(entry, at) in upcoming" :key="`n${entry.index}`" :suggested="entry.state === 'suggested'" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''"
+          <QueueRow :each="(entry, at) in upcoming" :key="`n${entry.index}`" :suggested="entry.state === 'suggested'" :divide="divideAt(at)" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''"
                     :gripLabel="t('colibri.move', { title: entry.title })" @play="playAt(entry.index)" @grab="moveUpcoming($event.detail)" @nudge="nudge(at, $event.detail)" />
         </div>
         <p :if="entries.length === 0" class="empty">{{ t("colibri.queueEmpty") }}</p>

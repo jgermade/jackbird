@@ -1726,6 +1726,7 @@ const _: fn() = || {
         let _: bool = Caps.all_tracks;
         let _: bool = Caps.family;
         let _: bool = Caps.shared;
+        let _: bool = Caps.served;
     }
     {
         let Change = None::<crate::api::library_wire::Change>.unwrap();
@@ -2871,6 +2872,7 @@ impl SseDecode for crate::api::library_wire::Caps {
         let mut var_allTracks = <bool>::sse_decode(deserializer);
         let mut var_family = <bool>::sse_decode(deserializer);
         let mut var_shared = <bool>::sse_decode(deserializer);
+        let mut var_served = <bool>::sse_decode(deserializer);
         return crate::api::library_wire::Caps {
             bulk: var_bulk,
             listed: var_listed,
@@ -2881,6 +2883,7 @@ impl SseDecode for crate::api::library_wire::Caps {
             all_tracks: var_allTracks,
             family: var_family,
             shared: var_shared,
+            served: var_served,
         };
     }
 }
@@ -8417,6 +8420,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::Caps
             self.0.all_tracks.into_into_dart().into_dart(),
             self.0.family.into_into_dart().into_dart(),
             self.0.shared.into_into_dart().into_dart(),
+            self.0.served.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -12585,6 +12589,7 @@ impl SseEncode for crate::api::library_wire::Caps {
         <bool>::sse_encode(self.all_tracks, serializer);
         <bool>::sse_encode(self.family, serializer);
         <bool>::sse_encode(self.shared, serializer);
+        <bool>::sse_encode(self.served, serializer);
     }
 }
 

@@ -930,7 +930,7 @@ impl App {
             self.show(cx);
         } else if let Some(row) = last {
             event.back_pressed();
-            self.send(Intent::LeaveLevel { row });
+            self.send(Intent::LeaveLevel { row, keep: false });
         }
     }
 }

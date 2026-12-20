@@ -1718,12 +1718,43 @@ fn a_phones_levels_enter_and_leave() {
     let levels = patch.levels.as_ref().unwrap();
     assert_eq!(keys(&levels.open), vec!["folder:A"]);
     assert_eq!(keys(&levels.rows), vec!["track:A/a.mp3", "track:A/b.mp3"]);
-    library.input(intent(Intent::LeaveLevel { row: "folder:A".into() }));
+    library.input(intent(Intent::LeaveLevel {
+        row: "folder:A".into(),
+        keep: false,
+    }));
     let root = library.root("r").unwrap();
     assert!(root.expanded_albums.is_empty() && root.active_row_key.is_none());
+    // Left keeping the current row: the level closes, what was chosen inside it stays current.
+    library.input(intent(Intent::EnterLevel { row: "folder:A".into() }));
+    library.input(intent(Intent::CurrentRow {
+        row: Some("track:A/b.mp3".into()),
+    }));
+    library.input(intent(Intent::LeaveLevel {
+        row: "folder:A".into(),
+        keep: true,
+    }));
+    let root = library.root("r").unwrap();
+    assert!(root.expanded_albums.is_empty());
+    assert_eq!(root.active_row_key.as_deref(), Some("track:A/b.mp3"));
+    // Details still finds it in its folder, closed as it is: not the whole root.
+    let crumbs = library.shelf_of().crumbs;
+    assert_eq!(crumbs.last().and_then(|crumb| crumb.key.as_deref()), Some("folder:A"));
+    library.input(intent(Intent::EnterLevel { row: "folder:A".into() }));
+    library.input(intent(Intent::LeaveLevel {
+        row: "folder:A".into(),
+        keep: true,
+    }));
+    assert_eq!(library.root("r").unwrap().active_row_key.as_deref(), Some("folder:A"));
+    library.input(intent(Intent::LeaveLevel {
+        row: "folder:A".into(),
+        keep: false,
+    }));
     // A row it does not have: nothing.
     library.input(intent(Intent::EnterLevel { row: "nope".into() }));
-    library.input(intent(Intent::LeaveLevel { row: "nope".into() }));
+    library.input(intent(Intent::LeaveLevel {
+        row: "nope".into(),
+        keep: false,
+    }));
     assert!(library.root("r").unwrap().active_row_key.is_none());
 }
 
@@ -4149,6 +4180,38 @@ fn a_tracks_menu_offers_what_the_person_may_do_here() {
     assert!(ids.contains(&"sendToIpod") && ids.contains(&"copyTo"));
     let copy = items.iter().find(|item| item.id == "copyTo").unwrap();
     assert!(!copy.rule, "beside the iPod's");
+}
+
+#[test]
+fn a_servers_folder_songs_are_added_to_ones_own_music_too() {
+    let served = Caps {
+        served: true,
+        ..Caps::default()
+    };
+    let row = MenuFor::Row {
+        key: "track:A/a.mp3".into(),
+    };
+    let mut library = library();
+    shelf_root_with(&mut library, served);
+    library.input(intent(Intent::ToggleFolder { folder: "A".into() }));
+    let ids = menu(&mut library, row.clone(), editor());
+    assert!(
+        ids.contains(&"adopt".to_owned()) && ids.contains(&"playlist".to_owned()),
+        "{ids:?}"
+    );
+    let output = library.input(intent(Intent::ChooseMenu { id: "adopt".into() }));
+    assert!(output.patches.iter().any(|patch| matches!(
+        patch,
+        Patch::MenuAct(MenuAct::Adopt { tracks, .. }) if tracks == &vec!["A/a.mp3".to_owned()]
+    )));
+    let folder = menu(&mut library, MenuFor::Row { key: "folder:A".into() }, editor());
+    assert!(folder.contains(&"adopt".to_owned()), "{folder:?}");
+    // A listener adds nothing.
+    let mut listening = signed_in_as("listener");
+    shelf_root_with(&mut listening, served);
+    listening.input(intent(Intent::ToggleFolder { folder: "A".into() }));
+    let ids = menu(&mut listening, row, MenuFacts::default());
+    assert!(!ids.contains(&"adopt".to_owned()), "{ids:?}");
 }
 
 #[test]

@@ -32,7 +32,7 @@ RootView _root(String id, {bool active = false}) => RootView(
       id: id,
       label: id,
       active: active,
-      caps: const Caps(bulk: true, listed: false, readOnly: false, sums: true, ipod: false, ipodApple: false, allTracks: false, family: false, shared: false),
+      caps: const Caps(bulk: true, listed: false, readOnly: false, sums: true, ipod: false, ipodApple: false, allTracks: false, family: false, shared: false, served: false),
       loading: false,
       loaded: 0,
       view: LibraryView.files,

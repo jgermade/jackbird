@@ -4,7 +4,7 @@
   // the panel, its transport plays, and its first key clears what comes next
   // while the panel is open (see DeckKeys). Its head says where the queue
   // comes from, with a key to save it as a playlist (W8); it is closed by
-  // dragging its head down (its handle says so), as a sheet is: past a
+  // dragging its head down (its handle says so), as a sheet is, or its list from its top: past a
   // quarter of its height, or with a flick, it slides out; short of that it
   // springs back. The list key and Escape close it too, sliding it down; opened by a key, it slides up. It is also pulled up, and down, from the
   // deck's footer, its keys staying where they are (views/workspace.html). The queue's list
@@ -37,24 +37,31 @@
     }
     const down = (event: PointerEvent) => {
       if (event.button !== 0) return
-      start = { y: event.clientY, t: event.timeStamp, id: event.pointerId }
+      begin(event.clientY, event.timeStamp, event.pointerId)
+    }
+    const begin = (y: number, t: number, id: number) => {
+      start = { y, t, id }
       moved = 0
       dragging = false
     }
-    const move = (event: PointerEvent) => {
+    // Moved to `y`: true while it drags the panel.
+    const follow = (y: number, id: number): boolean => {
       const element = panel()
-      if (!start || !element || event.pointerId !== start.id) return
-      moved = Math.max(0, event.clientY - start.y)
-      if (!dragging && moved > 6) {
-        dragging = true
-        ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-      }
+      if (!start || !element || id !== start.id) return false
+      moved = Math.max(0, y - start.y)
+      if (!dragging && moved > 6) dragging = true
       if (dragging) element.style.transform = `translateY(${moved}px)`
+      return dragging
     }
-    const up = (event: PointerEvent) => {
+    const move = (event: PointerEvent) => {
+      const was = dragging
+      if (follow(event.clientY, event.pointerId) && !was) (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+    }
+    const up = (event: PointerEvent) => end(event.timeStamp, event.pointerId)
+    const end = (t: number, id: number) => {
       const element = panel()
-      if (!start || !element || event.pointerId !== start.id) return
-      const speed = moved / Math.max(1, event.timeStamp - start.t)
+      if (!start || !element || id !== start.id) return
+      const speed = moved / Math.max(1, t - start.t)
       start = null
       if (!dragging) return
       dragging = false
@@ -75,12 +82,56 @@
         if (!still) element.animate?.([{ transform: from }, { transform: "translateY(0)" }], { duration: 200, easing: "cubic-bezier(.2, .8, .2, 1)" })
       }
     }
-    return { down, move, up }
+    // The list pulled down: only from its top, where it was when the finger went down (the owner,
+    // 2026-12-20: "que permita cerrar, solo si cuando se pone el dedo ya estaba en el tope
+    // superior"); a pull starting further down only scrolls it. Touch events, not pointers: the
+    // list pans by itself, and a pull taken keeps it (and the page) from panning.
+    const touched = (event: TouchEvent): Touch | undefined => event.changedTouches[0]
+    let fromList: { atTop: boolean; x: number; y: number; decided: boolean } | null = null
+    const listStart = (event: TouchEvent) => {
+      const touch = touched(event)
+      const body = event.currentTarget as HTMLElement
+      if (!touch || event.touches.length > 1) return
+      let atTop = true
+      for (let box = event.target as Element | null; box && box !== body.parentElement; box = box.parentElement) {
+        if ((box as HTMLElement).scrollTop > 0) atTop = false
+      }
+      fromList = { atTop, x: touch.clientX, y: touch.clientY, decided: false }
+    }
+    const listMove = (event: TouchEvent) => {
+      const touch = touched(event)
+      if (!fromList || !touch || !fromList.atTop) return
+      if (!fromList.decided) {
+        const dy = touch.clientY - fromList.y
+        const dx = touch.clientX - fromList.x
+        if (Math.abs(dy) < 6 && Math.abs(dx) < 6) return
+        fromList.decided = true
+        // Up, or sideways: the list's own.
+        if (!(dy > 0 && dy > Math.abs(dx))) {
+          fromList = null
+          return
+        }
+        begin(fromList.y, event.timeStamp, touch.identifier)
+      }
+      if (event.cancelable) event.preventDefault()
+      follow(touch.clientY, touch.identifier)
+    }
+    const listEnd = (event: TouchEvent) => {
+      const touch = touched(event)
+      if (fromList?.decided && touch) end(event.timeStamp, touch.identifier)
+      fromList = null
+    }
+    return { down, move, up, listStart, listMove, listEnd }
   })()
 
   // Opened by a key (not pulled up from the footer, which moves it itself), it slides up from
   // behind the footer, as it slides down when closed (lib/ui.ts `shutQueuePanel`).
   await $mounted()
+  const body = $self(".queue-panel > .body") as HTMLElement | null
+  body?.addEventListener("touchstart", drag.listStart, { passive: true })
+  body?.addEventListener("touchmove", drag.listMove, { passive: false })
+  body?.addEventListener("touchend", drag.listEnd)
+  body?.addEventListener("touchcancel", drag.listEnd)
   if (!ui.queueLifting && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     ;($self(".queue-panel") as HTMLElement | null)?.animate?.([{ transform: "translateY(100%)" }, { transform: "translateY(0)" }], { duration: 220, easing: "cubic-bezier(.2, .8, .2, 1)" })
   }

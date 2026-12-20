@@ -38,6 +38,7 @@ export type Caps = {
   allTracks?: boolean;
   family?: boolean;
   shared?: boolean;
+  served?: boolean;
 };
 
 /** Whose tags a save changes in the family library: everyone's, or one's own version. */
@@ -354,7 +355,7 @@ export type LibraryIntent =
   | { type: "toggleFolder"; folder: string }
   | { type: "followRow"; row: string }
   | { type: "enterLevel"; row: string }
-  | { type: "leaveLevel"; row: string }
+  | { type: "leaveLevel"; row: string; keep?: boolean }
   | { type: "setView"; view: LibraryView }
   | { type: "goToGroup"; track: string; group: "album" | "artist" }
   | { type: "search"; query: string }

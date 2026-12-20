@@ -801,7 +801,7 @@
   "people.noQuota": "Sin límite",
   "import.overQuota": "Supera tu cuota en el servidor.",
   "role.listener": "Oyente",
-  "role.editor": "Editor",
+  "role.editor": "Miembro",
   "role.admin": "Admin",
   "role.owner": "Owner",
   "people.close": "Cerrar",
@@ -930,6 +930,7 @@
   "folders.close": "Cerrar",
   "folders.up": "Subir una carpeta",
   "folders.none": "No hay carpetas aquí.",
+  "folders.noneOpen": "No hay carpetas abiertas en el servidor.",
   "folders.open": "Abrir esta carpeta",
   "message.saveFailedFor": "No se pudo guardar {name}: {reason}.",
   "message.savedBefore.one": "Antes se guardó {count} archivo.",
@@ -1109,5 +1110,13 @@
   "views.listsCount.one": "{count} lista",
   "views.listsCount.other": "{count} listas",
   "views.artistsCount.one": "{count} artista",
-  "views.artistsCount.other": "{count} artistas"
+  "views.artistsCount.other": "{count} artistas",
+  "server.tabFolders": "Carpetas",
+  "folders.intro": "Con quién se comparte cada carpeta abierta en el servidor. Los propietarios las ven todas; un oyente solo escucha, elijas lo que elijas.",
+  "folders.everyone": "Todos",
+  "folders.accessFor": "Acceso de {name} a {folder}",
+  "folders.access.none": "Sin acceso",
+  "folders.access.read": "Escuchar",
+  "folders.access.write": "Modificar",
+  "folders.failed": "No se pudo compartir: {reason}"
 }

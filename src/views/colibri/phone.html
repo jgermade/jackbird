@@ -22,6 +22,7 @@
   const SelectionBar = await import("./selection-bar.html")
   const { ICONS } = await import("../../../theme/colibri/icons")
   const { dragRow } = await import("../../../theme/colibri/reorder")
+  const { upcomingMove, upcomingNudge } = await import("../../helpers/upcoming-move")
 
   const { t, tn } = await import("../../lib/i18n")
   const { can } = await import("../../lib/account")
@@ -54,6 +55,9 @@
   $: playing = entries.find((entry) => entry.state === "current") ?? null
   $: played = entries.filter((entry) => entry.state === "played")
   $: upcoming = entries.filter((entry) => entry.state === "queued" || entry.state === "suggested")
+  // The first suggested song, after ones queued on purpose: a line over it, "Suggested" (the owner,
+  // 2026-12-20: "no se distinguen bien los siguientes de los sugeridos").
+  const divideAt = (at: number): string => (at > 0 && upcoming[at]?.state === "suggested" && upcoming[at - 1]?.state !== "suggested" ? t("queue.suggested") : "")
   // The queue's rows drawn a window at a time (jq79's `:window`, as Deck's queue: the owner's has
   // 2,300 songs, and every row drawn at once held the queue's opening for a second), each one
   // height: QUEUE_ROW rem, `--queue-row-height` in the stylesheet, in pixels here.
@@ -207,13 +211,17 @@
   const moveUpcoming = (event: PointerEvent) => {
     const list = upcoming
     const area = document.querySelector(".phone-player")
+    // Suggested songs keep their order: one only goes up among the queued ones, queued then.
+    const goes = (from: number, to: number) => upcomingMove(list, from, to)
     dragRow(event, (from, to) => {
-      if (list[from] && list[to]) moveInQueue(list[from].index, list[to].index)
-    }, area ? { area, clamp: true, removed: (at) => list[at] && removeFromQueue(list[at].index) } : undefined)
+      const move = goes(from, to)
+      if (move && list[from] && list[move.to]) moveInQueue(list[from].index, list[move.to].index, move.queued)
+    }, area ? { area, clamp: true, removed: (at) => list[at] && removeFromQueue(list[at].index) } : undefined, (from, to) => goes(from, to)?.to ?? null)
   }
   const nudge = (at: number, by: number) => {
     const list = upcoming
-    if (list[at] && list[at + by]) moveInQueue(list[at].index, list[at + by].index)
+    const move = upcomingNudge(list, at, by < 0 ? -1 : 1)
+    if (move && list[at] && list[move.to]) moveInQueue(list[at].index, list[move.to].index, move.queued)
   }
 </script>
 
@@ -259,7 +267,7 @@
         </span>
       </div>
       <div class="rows windowed">
-        <QueueRow :each="(entry, at) in upcoming" :key="`n${entry.index}`" :suggested="entry.state === 'suggested'" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''"
+        <QueueRow :each="(entry, at) in upcoming" :key="`n${entry.index}`" :suggested="entry.state === 'suggested'" :divide="divideAt(at)" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''"
                   :gripLabel="t('colibri.move', { title: entry.title })" @play="playAt(entry.index)" @grab="moveUpcoming($event.detail)" @nudge="nudge(at, $event.detail)" />
       </div>
       <template :slot.details>

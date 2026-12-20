@@ -948,6 +948,72 @@ async fn upload(
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CopyIn {
+    /// A folder of this machine the service has open (`roots`), and the song's place in it.
+    root: String,
+    path: String,
+    /// Where it goes in one's own music.
+    to: String,
+    /// The tags it is to have there (those it lacks filled in); none: as the file holds them.
+    tags: Option<Metadata>,
+}
+
+/// A song of a folder the service has open copied into one's own music (the owner, 2026-12-20:
+/// "si tengo abierta una carpeta del mismo servidor, la copia a mi carpeta no debería pasar por la
+/// aplicación"): as an upload would land it, its bytes never leaving the machine. Copied aside
+/// first, the tags it is to have written there (its cover kept when none is given), then moved in.
+async fn copy_in(
+    State(service): Shared,
+    Extension(person): Extension<Person>,
+    Json(body): Json<CopyIn>,
+) -> Answer<Json<Value>> {
+    let library = library(&service)?;
+    let shelf = Shelf::of(&library, &person, None)?;
+    shelf.writable()?;
+    let root = service.root_as(&person, &body.root, false)?;
+    let source = root.resolve(&body.path)?;
+    let size = tokio::fs::metadata(&source)
+        .await
+        .map_err(|error| Error::Io(format!("{}: {error}", body.path)))?
+        .len();
+    within_quota(&service, &library, shelf.owner, size)?;
+    let aside = library.upload_path();
+    let (path, by, id) = (shelf.inner(&body.to), person.name.clone(), person.id);
+    let (from, tags) = (body.path.clone(), body.tags);
+    let work = Arc::clone(&library);
+    let staged = aside.clone();
+    let imported = blocking(move || -> Result<Imported, Error> {
+        std::fs::create_dir_all(&staged).map_err(|error| Error::Io(format!("the copy: {error}")))?;
+        let copy = staged.join("song");
+        std::fs::copy(&source, &copy).map_err(|error| Error::Io(format!("{from}: {error}")))?;
+        if let Some(mut wanted) = tags {
+            let aside = jackbird_core::Root::open(&staged)?;
+            let held = InspectionJson::from(jackbird_core::inspect(&aside, "song", None)?)
+                .metadata
+                .unwrap_or_default();
+            if wanted.cover_data_url.is_none() {
+                wanted.cover_data_url = held.cover_data_url.clone();
+            }
+            jackbird_core::save(&aside, "song", &edit_for(&held, wanted))?;
+        }
+        work.import_file(&copy, &path, &by, Some(id), true)
+    })
+    .await;
+    let _ = tokio::fs::remove_dir_all(&aside).await;
+    let imported = imported?;
+    if let Imported::Added(path) = &imported {
+        service.store.log(
+            &person.name,
+            "copy",
+            "Library",
+            shelf.outer(path).as_deref().unwrap_or(path),
+        );
+    }
+    Ok(Json(imported_json(&shelf, &imported)))
+}
+
+#[derive(Deserialize)]
 struct Apply {
     path: String,
     id: i64,
@@ -1020,6 +1086,7 @@ async fn adopt(
 pub fn editors() -> Router<Arc<Service>> {
     Router::new()
         .route("/library/upload", post(upload))
+        .route("/library/copy-in", post(copy_in))
         .route("/library/adopt", post(adopt))
         .route("/library/suggestions/apply", post(apply_suggestion))
 }

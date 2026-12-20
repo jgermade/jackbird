@@ -267,6 +267,14 @@ impl Library {
         }
     }
 
+    /// In a folder of a server's machine, its songs added to one's own music there too (the owner,
+    /// 2026-12-20: "las canciones de las carpetas compartidas también deberían poder añadirse a la
+    /// colección de cada uno"): an editor's, as an upload is.
+    fn collect_item(&self, count: u32) -> Option<MenuItem> {
+        let served = self.active_root().is_some_and(|root| root.caps.served);
+        (served && self.can(Role::Editor)).then(|| item("adopt", Text::counted("menu.adopt", count)))
+    }
+
     /// Whether the active root's songs have another tab to be copied to.
     fn can_copy(&self) -> bool {
         self.active.is_some() && self.roots.len() > 1
@@ -303,9 +311,12 @@ impl Library {
             item("next", Text::counted("menu.playNext", count)),
             item("queue", Text::counted("menu.addToQueue", count)),
             self.add_item(count),
+        ];
+        items.extend(self.collect_item(count));
+        items.extend([
             ruled(item("album", Text::new("menu.goToAlbum"))),
             item("artist", Text::new("menu.goToArtist")),
-        ];
+        ]);
         if sheet {
             items.push(item("show", Text::new("menu.showInLibrary")));
         }
@@ -365,6 +376,7 @@ impl Library {
         ];
         if !playlist {
             items.push(self.add_item(1));
+            items.extend(self.collect_item(1));
             // Copying apart from adding (the owner, 2026-12-17: "falta el borde entre añadir y
             // copiar"), as in a track's menu.
             if self.can_copy() {
@@ -385,6 +397,7 @@ impl Library {
             item("queue", Text::counted("menu.addToQueue", 1)),
             self.add_item(1),
         ];
+        items.extend(self.collect_item(1));
         if self.can_copy() {
             items.push(ruled(item("copyTo", Text::counted("menu.copyTo", 1))));
         }

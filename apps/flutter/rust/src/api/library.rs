@@ -953,7 +953,7 @@ impl From<LibraryIntent> for Intent {
             LibraryIntent::ToggleFolder { folder } => Intent::ToggleFolder { folder },
             LibraryIntent::FollowRow { row } => Intent::FollowRow { row },
             LibraryIntent::EnterLevel { row } => Intent::EnterLevel { row },
-            LibraryIntent::LeaveLevel { row } => Intent::LeaveLevel { row },
+            LibraryIntent::LeaveLevel { row } => Intent::LeaveLevel { row, keep: false },
             LibraryIntent::SetView { view } => Intent::SetView { view },
             LibraryIntent::GoToGroup { track, group } => Intent::GoToGroup { track, group },
             LibraryIntent::Search { query } => Intent::Search { query },
