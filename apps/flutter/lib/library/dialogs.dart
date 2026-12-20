@@ -89,6 +89,7 @@ class _DialogHostState extends State<DialogHost> {
   bool playlistShown = false;
   bool copyShown = false;
   bool dropShown = false;
+  bool replaceShown = false;
   bool serverShown = false;
 
   /// Files dragged over the window.
@@ -149,6 +150,15 @@ class _DialogHostState extends State<DialogHost> {
 
   /// Each dialog shown while the engine holds it open, and closed when it no longer does.
   void watch() {
+    // First: answered "save", it closes before the playlist dialog it opens is shown.
+    final asking = model.queue?.asking ?? false;
+    if (asking && !replaceShown) {
+      replaceShown = true;
+      show(() => ReplaceQueueDialog(model: model), maxWidth: 28).whenComplete(() => replaceShown = false);
+    } else if (!asking && replaceShown) {
+      replaceShown = false;
+      Navigator.of(context).pop();
+    }
     final selection = model.dialog?.open ?? false;
     if (selection && !selectionShown) {
       selectionShown = true;
@@ -467,6 +477,57 @@ class CopyDialog extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Asked when a disc (a folder, a playlist) starts playing while the queue holds songs put there
+/// on purpose (`QueueView.asking`), as `replace-queue-dialog.html` asks: keep them, save the queue
+/// as a playlist and then replace it (the playlist dialog, the disc playing once it is saved), or
+/// replace it now. Closed, nothing changes.
+class ReplaceQueueDialog extends StatelessWidget {
+  const ReplaceQueueDialog({super.key, required this.model});
+  final LibraryModel model;
+
+  @override
+  Widget build(BuildContext context) {
+    void answer(Replace? choice) => model.send(engine.LibraryIntent.answerReplace(choice: choice));
+    Future<void> save() async {
+      final queue = model.queue;
+      final items = queue?.queue?.items ?? const [];
+      await model.send(const engine.LibraryIntent.answerReplace(choice: Replace.save));
+      if (items.isEmpty) return;
+      await model.send(
+        engine.LibraryIntent.openPlaylistDialog(
+          mode: PlaylistMode.queue,
+          root: items[(queue?.index ?? 0).clamp(0, items.length - 1)].rootId,
+          tracks: const [],
+          name: '',
+          label: '',
+          sub: true,
+        ),
+      );
+    }
+
+    Widget key(String id, String label, VoidCallback onPressed, {bool primary = false}) => DeckKey(
+      key: ValueKey('replace-queue-$id'),
+      label: words(label),
+      variant: primary ? KeyVariant.primary : KeyVariant.ghost,
+      onPressed: onPressed,
+      child: Text(words(label)),
+    );
+    return DialogFrame(
+      key: const ValueKey('replace-queue-dialog'),
+      eyebrow: words('queue.title'),
+      title: words('replaceQueue.title'),
+      onClose: () => answer(null),
+      closeLabel: words('queue.close'),
+      keys: [
+        key('replace', 'replaceQueue.replace', () => answer(Replace.replace)),
+        key('save', 'replaceQueue.save', save),
+        key('keep', 'replaceQueue.keep', () => answer(Replace.keep), primary: true),
+      ],
+      child: Text(words('replaceQueue.text'), style: DeckText.sans(context, color: context.tone.fgMuted)),
     );
   }
 }
