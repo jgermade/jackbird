@@ -166,10 +166,21 @@
       frame = 0
       timer = 0
     }
+    // Within something moving on every frame (`data-moving`: the phone's player opening or
+    // closing, phone-player.html), drawn at most every HELD ms: what it costs a frame is the
+    // move's (the owner, 2026-12-20: "¿se puede optimizar más?").
+    const HELD = 50
+    let drawnAt = 0
     // Draws while active, and after that until the columns have fallen.
     const loop = () => {
       frame = 0
       timer = 0
+      const now = performance.now()
+      if (now - drawnAt < HELD && canvas()?.closest("[data-moving]")) {
+        frame = requestAnimationFrame(loop)
+        return
+      }
+      drawnAt = now
       const moving = draw(flag(active))
       if (!flag(active) && !moving) return
       if (still()) timer = window.setTimeout(loop, 250)

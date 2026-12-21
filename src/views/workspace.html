@@ -628,6 +628,10 @@
       scrollbar-width: none;
     }
     .panes::-webkit-scrollbar { display: none; }
+    /* Colibrí's: what is fixed inside is fixed to this row, not to the screen, so the list's end bird
+       (theme/colibri/components/perched-bird.html) goes away with its pane as the row is swiped
+       and is cut at the row's sides. Menus and dialogs, in the top layer, stay on the screen's. */
+    .panes:has(> .tree-pane.own) { transform: translate(0); }
     .pane { flex: 0 0 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; }
     .tree-pane { border-right: var(--mm-border-width) solid var(--mm-border); }
   }
