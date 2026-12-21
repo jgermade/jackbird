@@ -387,9 +387,11 @@
       if (!pane) return size(Math.min(startH, Math.max(barH, startH - by)))
       // What is under the finger scrolls; down past its top, the panel comes down from there.
       const back = Math.max(0, Math.min(by, s0 - stop))
-      pane.scrollTop = by < 0 ? Math.min(room, s0 - by) : s0 - back
       // Not at its top when pressed: the pull only scrolls, the panel stays.
       const rest = s0 > 0 ? 0 : by - back
+      // Once the panel comes down the scroll is the way's (`lower`): put back at its top here on
+      // every move, the list jumped between the two.
+      if (rest <= 0 || !way) pane.scrollTop = by < 0 ? Math.min(room, s0 - by) : s0 - back
       if (rest <= 0) {
         height = startH
         lower(root, 0, fullH, barH)
