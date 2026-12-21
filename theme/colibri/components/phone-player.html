@@ -96,7 +96,8 @@
   // - From the bar, a pull up opens the queue under the finger: the panel comes up with it, the song
   //   at its top; let go, it goes on up to there, and then the last played song peeks in over it.
   // - Open, a pull down from the grip brings the top down with the finger, at any time, to the bar's
-  //   height at most: in the queue first down to the song, which stays where it is, then with it. (The veil over the screen
+  //   height at most: in the queue first down to the song, which stays where it is, then with it
+  //   (scrolled up among the played ones, the list goes down with it: `Held`). (The veil over the screen
   //   does too: views/colibri/phone.html.)
   // - Anywhere else on it (the queue's rows, the song, the details, the foot), the finger scrolls
   //   the queue or the details; down past their top, the panel comes down with it from there, but
@@ -136,14 +137,28 @@
   //
   // The stretch by the open height, where the played songs peek over the song: as the panel's top
   // comes down to the song, the list scrolls as much, so the song and all under it stay where they
-  // are on the screen; past `span` the song is at the top, and the panel moves whole. With the song
-  // out of view (the list scrolled up among the played ones), it comes to the top in half the way.
-  // None when the song is at the top already (none played, or the list scrolled down past it).
-  type Way = { list: HTMLElement; from: number; to: number; span: number; at: number }
+  // are on the screen; past `span` the song is at the top, and the panel moves whole. None when the song is at the top already (none played, or the list scrolled down past it).
+  //
+  // Scrolled up among the played songs, the other way round (`Held`; the owner, 2026-12-21: "la
+  // bajaría pegada al dedo, hasta que la canción activa toque abajo"): the list does not scroll, it
+  // goes down whole with the finger until the song comes to its place in the bar, and there the song
+  // stays, over the rows that go on down behind it. Out of view under the rows, it first comes up
+  // from behind the foot.
+  // `room`: from the list's top to the song's place in the bar, the panel open. `below`: how far
+  // under that place it starts, no more than hides it; `rise`: the way it takes to come up.
+  type Held = { song: HTMLElement; room: number; below: number; rise: number }
+  type Way = { list: HTMLElement; from: number; to: number; span: number; at: number; held?: Held }
   const { lower, settle, slide, wayOf, lifted, sliding } = (() => {
     let lift = 0
     let frame = 0
     let pinned = false
+    let held: HTMLElement | null = null
+    // The song, `up` px over where the list has it.
+    const hoist = (song: HTMLElement | undefined, up: number) => {
+      if (held && (held !== song || !up)) held.style.transform = ""
+      held = song && up ? song : null
+      if (held) held.style.transform = `translateY(${-up}px)`
+    }
     const wayOf = (root: HTMLElement, full: number, bar: number): Way | null => {
       const list = shown === "queue" ? (root.querySelector(":scope > .list") as HTMLElement | null) : null
       if (!list) return null
@@ -154,6 +169,14 @@
         root.parentElement?.toggleAttribute("data-under", from - to >= 1)
         return null
       }
+      const song = list.querySelector(":scope > .song") as HTMLElement | null
+      if (song && from < to - peek - 1) {
+        // Its own ground, over the rows.
+        root.parentElement?.toggleAttribute("data-under", true)
+        const room = full - bar
+        const below = Math.max(0, Math.min(to - from - room, song.offsetHeight + 16))
+        return { list, from, to, span: 0, at: from, held: { song, room, below, rise: Math.max(1, Math.min(below, room / 2)) } }
+      }
       // A short queue does not scroll as far as the song: room for it, while it moves.
       const short = to - (list.scrollHeight - list.clientHeight)
       if (short > 0) {
@@ -161,14 +184,19 @@
         root.style.height = `${full}px`
         list.style.paddingBottom = `${Math.ceil(short)}px`
       }
-      return { list, from, to, span: to - from <= full - bar ? to - from : (full - bar) / 2, at: from }
+      return { list, from, to, span: Math.min(to - from, full - bar), at: from }
     }
     const lower = (root: HTMLElement, by: number, full: number, bar: number, way?: Way | null) => {
       // With the list's scroll, in whole pixels as the scroll is: the song does not shake.
-      lift = by <= 0.5 ? 0 : way && by < way.span ? Math.round(by) : by
+      lift = by <= 0.5 ? 0 : way && (way.held || by < way.span) ? Math.round(by) : by
       root.parentElement?.toggleAttribute("data-moving", !!lift)
       root.style.transform = lift ? `translateY(${lift}px)` : ""
-      if (way) {
+      const hold = way?.held
+      if (way && hold && lift) {
+        const place = hold.room - lift + hold.below * Math.max(0, 1 - lift / hold.rise)
+        hoist(hold.song, Math.max(0, way.to - way.from - place))
+      } else hoist(undefined, 0)
+      if (way && !hold) {
         const at = lift >= way.span ? way.to : way.from + ((way.to - way.from) * lift) / way.span
         if (at !== way.at) way.list.scrollTop = way.at = at
       }
@@ -182,6 +210,7 @@
         const list = root.querySelector(":scope > .list") as HTMLElement | null
         if (list) list.style.paddingBottom = ""
       }
+      hoist(undefined, 0)
       lift = 0
       root.parentElement?.removeAttribute("data-moving")
       root.parentElement?.removeAttribute("data-under")
@@ -576,6 +605,9 @@
     settle(root)
     root.style.height = `${fromHeight}px`
     root.style.setProperty("--phone-played-shown", "none")
+    // At the bar, the song alone in sight: no row scrolled under it.
+    const rows = next === "bar" ? ($self(".list") as HTMLElement | null) : null
+    if (rows) rows.scrollTop = 0
     await drawn(root, next)
     await new Promise<void>((done) => requestAnimationFrame(() => done()))
     root.style.height = ""
@@ -811,7 +843,7 @@
 
   /* The list: the played songs, the song, then the next ones or the details. The queue scrolls
      whole; the details scroll between the song and their keys. */
-  [data-moving] > .phone-player { will-change: transform; }
+  [data-moving] > .phone-player, [data-moving][data-under] > .view-queue .song { will-change: transform; }
   [data-moving] .ground { will-change: opacity; }
   .list { min-height: 0; }
   .view-queue .list { max-height: calc(var(--phone-queue-height, 60vh) + var(--phone-peek-now, 0px)); overflow: auto; overflow-anchor: none; overscroll-behavior: contain; touch-action: none; }
