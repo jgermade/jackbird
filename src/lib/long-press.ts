@@ -7,7 +7,7 @@
 
 const HOLD = 500;
 const SLOP = 10;
-const AWAY = ".queue-panel, .queue-side, .panel, .phone-player, .footbar, .deck-keys, .faceplate, dialog, [popover], input, textarea";
+const AWAY = ".queue-panel, .queue-side, .panel, .phone-slot, .footbar, .deck-keys, .faceplate, dialog, [popover], input, textarea";
 const MENU_KEY = 'button[aria-haspopup="menu"]';
 
 /** The menu key of the row around `target`, if a long press there should open it. */
