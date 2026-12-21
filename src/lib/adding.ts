@@ -166,6 +166,18 @@ export function openAdding(): void {
   adding.error = "";
 }
 
+/**
+ * Whether the welcome offers a folder and a server together, with no tabs (the owner, 2026-12-21):
+ * a phone's app that has both (Android's). The server's key leads to its form, and a key goes back.
+ */
+export function startsWhole(): boolean {
+  const tabs = tabsHere();
+  return isPhone && tabs.includes("folder") && tabs.includes("server");
+}
+
+/** Whether the welcome shows the server's form in place of its two keys (a step to go back from). */
+export const atServerForm = (): boolean => startsWhole() && !library.restoring && library.roots.length === 0 && shownTab() === "server";
+
 /** The tab shown: the one chosen, if this runtime has it, else its first. */
 export function shownTab(): SourceTab {
   const tabs = tabsHere();
@@ -205,6 +217,8 @@ export async function addServer(typed: string, email = ""): Promise<void> {
     adding.error = t("instance.notAddress");
     return;
   }
+  // Asked from the dialog, or from the welcome's own form: what fails is said where it was asked.
+  const inDialog = adding.open;
   adding.busy = true;
   adding.error = "";
   try {
@@ -229,10 +243,12 @@ export async function addServer(typed: string, email = ""): Promise<void> {
       first ??= $toRaw(library).activeRootId;
     }
     importing.available = $toRaw(library).roots.some((root) => root.source.kind === "library" && root.source.server === currentServer());
+    // The welcome, if it shows again, starts from its two keys.
+    if (startsWhole()) chooseTab("folder");
     if (first === null) library.infoMessage = t("sources.nothingOpen", { server: serverName() });
     void loadShared();
   } catch (error) {
-    adding.open = true;
+    adding.open = inDialog;
     adding.error = error instanceof Error ? error.message : String(error);
   } finally {
     adding.busy = false;

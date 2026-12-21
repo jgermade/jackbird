@@ -572,6 +572,7 @@
   "sources.serverFolderHint": "Una carpeta de la máquina donde funciona ese servidor.",
   "sources.server": "Un servidor jackbird",
   "sources.serverHint": "Su biblioteca familiar, en casa o desde cualquier sitio.",
+  "sources.connectServer": "Conectar a un servidor…",
   "sources.tabs": "De dónde viene la música",
   "sources.folderTab": "Carpeta",
   "sources.serverTab": "Servidor",

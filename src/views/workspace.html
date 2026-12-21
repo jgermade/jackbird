@@ -27,6 +27,7 @@
   const DeckKeys = await import("./deck-keys.html")
   const QueuePanel = await import("./queue-panel.html")
   const SourcesPanel = await import("./sources-panel.html")
+  const Key = await import("../../theme/default/components/key.html")
   const DropZone = await import("./drop-zone.html")
   const SelectionFloat = await import("./selection-float.html")
   const QueueSide = await import("./queue-side.html")
@@ -37,7 +38,7 @@
   const { openSearch, search } = await import("../lib/search")
   const { dragEntered, dragExited, dragMoved, dropped } = await import("../lib/dropping")
   const { t } = await import("../lib/i18n")
-  const { chooseTab, shownTab, tabLabel, tabsHere } = await import("../lib/adding")
+  const { atServerForm, chooseTab, shownTab, startsWhole, tabLabel, tabsHere } = await import("../lib/adding")
   const tabChoices = () => tabsHere().map((tab) => ({ value: tab, label: tabLabel(tab) }))
   const logoUrl: string = (await import("../assets/brand/jackbird-metal.svg?url")).default
   // The last session's tabs coming back (lib/session.ts `lastTabs`, known at once): until one is in
@@ -387,10 +388,13 @@
       <div class="welcome-body">
         <img class="welcome-logo" :src="logoUrl" alt="" width="1152" height="1061" />
         <p class="welcome-lead">{{ t("sources.welcome") }}</p>
-        <div :if="sourceTabs && tabsHere().length > 1" class="welcome-tabs">
+        <div :if="sourceTabs && atServerForm()" class="welcome-back">
+          <Key flat @click="chooseTab('folder')"><svg class="back" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>{{ t("server.back") }}</Key>
+        </div>
+        <div :elseif="sourceTabs && !startsWhole() && tabsHere().length > 1" class="welcome-tabs">
           <Choice :label="t('sources.tabs')" :options="tabChoices()" :model="shownTab()" @change="chooseTab($event.detail)" />
         </div>
-        <SourcesPanel :rows="sourceTabs" />
+        <SourcesPanel :rows="sourceTabs" :start="startsWhole()" />
       </div>
     </section>
     <!-- Files dropped on the panes are added to the active root (lib/dropping.ts, plan H). -->
@@ -450,6 +454,8 @@
     .welcome-body { max-width: 46rem; }
   }
   .welcome-tabs { justify-self: center; max-width: 100%; }
+  .welcome-back { justify-self: start; }
+  .welcome-back .back { width: 1rem; height: 1rem; }
   .welcome-lead { margin: 0; font-size: var(--mm-text-md); color: var(--mm-fg); }
   /* With the options side by side, the question over them spans both: its size follows the
      welcome's width (English fills the line; a longer translation takes two, balanced). */

@@ -1,4 +1,4 @@
-<script :setup="{ live = true, rows = false }: Props" lang="ts">
+<script :setup="{ live = true, rows = false, start = false }: Props" lang="ts">
   // What "Open" offers in its tab (E6b-D11, as the owner drew it on 2026-11-12): in
   // Folder, the folders closed lately and a key per folder source; in Server, the address. In the
   // dialog (views/sources-dialog.html), and in the library's place while no folder is open
@@ -9,7 +9,9 @@
   // `rows`: Colibrí's welcome (views/workspace.html, `sourceTabs`): each thing to open or do an
   // ActionRow (its glyph, its name, what it does under it), one under another, the folders closed
   // lately and the music shared with one under a caps heading; Deck's keys and hints otherwise.
-  type Props = { live?: boolean; rows?: boolean }
+  // `start`: a phone's welcome (lib/adding.ts `startsWhole`): the server's key beside the folder's,
+  // leading to its form.
+  type Props = { live?: boolean; rows?: boolean; start?: boolean }
 
   const Field = await import("../../theme/default/components/field.html")
   const Key = await import("../../theme/default/components/key.html")
@@ -25,7 +27,7 @@
     adding.open = false
     void openIpodRoot(ipod)
   }
-  const { addFrom, addIpodDrive, addSamples, addServer, adding, ipodPickedHere, deviceAccess, folderSources, openShared, recentFolders, reopenRecent, serverName, sharedLabel, shownTab } = await import("../lib/adding")
+  const { addFrom, addIpodDrive, addSamples, addServer, adding, chooseTab, ipodPickedHere, deviceAccess, folderSources, openShared, recentFolders, reopenRecent, serverName, sharedLabel, shownTab } = await import("../lib/adding")
 
   // Each folder source is a key that opens its dialog: the device's own (the system's, Android's
   // folder picker, the browser's), or the server's folder chooser. In a browser that can only read
@@ -59,6 +61,7 @@
         <span :if="choice.kind === 'device'"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5v11.75h18V8.5H11L9 6.5z" /></svg></span><span :else><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="7" rx="1.5" /><rect x="4" y="13" width="16" height="7" rx="1.5" /><path d="M7.5 7.5h.01M7.5 16.5h.01" /></svg></span>
       </ActionRow>
     </div>
+    <ActionRow :if="start" :label="t('sources.connectServer')" :sub="t('sources.serverHint')" @click="chooseTab('server')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="7" rx="1.5" /><rect x="4" y="13" width="16" height="7" rx="1.5" /><path d="M7.5 7.5h.01M7.5 16.5h.01" /></svg></ActionRow>
     <ActionRow :if="adding.samples" :label="t('sources.samples')" :sub="t('sources.samplesHint')" @click="addSamples()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v12" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="16.5" cy="16" r="2.5" /></svg></ActionRow>
     <div :if="recentFolders().length > 0" class="row-group">
       <h3 class="caps">{{ t("sources.recent") }}</h3>
@@ -119,6 +122,10 @@
       <p :if="choice.can" class="hint">{{ choice.hint }}</p>
       <p :if="choice.warning" class="warning">{{ choice.warning }}</p>
       <Key :if="choice.can" :variant="choice.kind === 'device' ? 'primary' : 'secondary'" @click="addFrom(choice.kind)">{{ choice.label }}</Key>
+    </div>
+    <div :if="start" class="source">
+      <p class="hint">{{ t("sources.serverHint") }}</p>
+      <Key @click="chooseTab('server')">{{ t("sources.connectServer") }}</Key>
     </div>
     <!-- The demo's sample music, where the page has some beside it. -->
     <div :if="adding.samples" class="source">
