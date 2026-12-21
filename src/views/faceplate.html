@@ -24,7 +24,7 @@
   const { search, toggleSearch } = await import("../lib/search")
   const { library } = await import("../lib/library")
   const { closeRoot, selectRoot } = await import("../lib/roots")
-  const { adding, chooseTab, openAdding, shownTab, sourcesHere, tabLabel, tabsHere } = await import("../lib/adding")
+  const { adding, atServerForm, chooseTab, openAdding, shownTab, sourcesHere, startsWhole, tabLabel, tabsHere } = await import("../lib/adding")
   // Something to add: a folder, a server, or someone's music shared with one (SH-D6, a listener's too).
   const canAdd = (): boolean => sourcesHere().length > 0 || adding.shared.length > 0
   const sourceTabs = () => tabsHere().map((tab) => ({ id: tab, label: tabLabel(tab) }))
@@ -71,7 +71,12 @@
 
   <!-- While no folder is open: the sources' tabs, a folder or a server (their content is the
        workspace's welcome, views/sources-panel.html), instead of the roots and the key to add one. -->
-  <Tabs :if="!hasRoots && !library.restoring && sourceTabs().length > 1" compact :label="t('sources.tabs')" :items="sourceTabs()" :model="shownTab()" @change="chooseTab($event.detail)" />
+  <!-- On a phone's app the welcome offers both itself: no tabs, and over the server's form, in their
+       place, the key back (the owner, 2026-12-21). -->
+  <div :if="!hasRoots && !library.restoring && startsWhole()" class="start">
+    <Key :if="atServerForm()" size="sm" @click="chooseTab('folder')"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>{{ t("server.back") }}</Key>
+  </div>
+  <Tabs :elseif="!hasRoots && !library.restoring && sourceTabs().length > 1" compact :label="t('sources.tabs')" :items="sourceTabs()" :model="shownTab()" @change="chooseTab($event.detail)" />
   <!-- The roots' bar: hidden while nothing is open or to import (the welcome is the page then),
        and while the session comes back with none of its folders in yet (the page says what is
        opening): an empty bar, else. On a phone (720px and below) a drop-down of them (`compact`, the
@@ -160,6 +165,7 @@
     background-clip: text;
     text-shadow: none;
   }
+  .start:has(*) { padding: var(--mm-space-2) var(--mm-space-3); border-top: var(--mm-border-width) solid var(--mm-chassis-lo); }
   .icon { width: .875rem; height: .875rem; }
   /* A key's + and its glyph, close together: what it adds. */
   .glyphs { display: inline-flex; align-items: center; gap: .125rem; }
