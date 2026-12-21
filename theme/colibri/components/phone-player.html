@@ -188,6 +188,86 @@
     const part = (name: string) => ($self(name) as HTMLElement | null)?.offsetHeight ?? 0
     return (parseFloat(style.borderTopWidth) || 0) + part(".grip") + part(".song") + part(".tools") + (parseFloat(style.paddingBottom) || 0)
   }
+  // The bar's glass as one flat colour (`.tone`): what is behind the bar, averaged over a grid of
+  // points (each one's stack of grounds, pictures too, down to an opaque one), as saturated as the
+  // glass makes it, with the glass's own colour over it. Taken as the bar is about to open, before
+  // anything moves.
+  type Tint = [number, number, number, number]
+  const tints = (css: string): Tint[] =>
+    (css.match(/rgba?\([^)]*\)|color\(srgb [^)]*\)/g) ?? []).map((one) => {
+      const [r = 0, g = 0, b = 0, a = 1] = (one.replace("srgb", "").match(/-?[\d.]+(?:e-?\d+)?/g) ?? []).map(Number)
+      const by = one.startsWith("color(") ? 255 : 1
+      return [r * by, g * by, b * by, a]
+    })
+  // Several as one: a gradient's stops, the points of the grid.
+  const mean = (all: Tint[]): Tint => {
+    const a = all.reduce((sum, one) => sum + one[3], 0)
+    const of = (i: 0 | 1 | 2) => (a ? all.reduce((sum, one) => sum + one[i] * one[3], 0) / a : 0)
+    return [of(0), of(1), of(2), all.length ? a / all.length : 0]
+  }
+  const over = (top: Tint, under: Tint): Tint => {
+    const a = top[3] + under[3] * (1 - top[3])
+    const of = (i: 0 | 1 | 2) => (a ? (top[i] * top[3] + under[i] * under[3] * (1 - top[3])) / a : 0)
+    return [of(0), of(1), of(2), a]
+  }
+  const dot = document.createElement("canvas")
+  dot.width = dot.height = 1
+  const pictures = new WeakMap<Element, { src: string; tint: Tint | null }>()
+  const picture = (img: HTMLImageElement): Tint | null => {
+    if (!img.complete || !img.naturalWidth) return null
+    const known = pictures.get(img)
+    if (known?.src === img.currentSrc) return known.tint
+    let tint: Tint | null = null
+    try {
+      const pen = dot.getContext("2d", { willReadFrequently: true })
+      pen?.clearRect(0, 0, 1, 1)
+      pen?.drawImage(img, 0, 0, 1, 1)
+      const [r = 0, g = 0, b = 0, a = 0] = pen?.getImageData(0, 0, 1, 1).data ?? []
+      tint = [r, g, b, a / 255]
+    } catch {} // another site's picture: not readable, what is under it stands for it
+    pictures.set(img, { src: img.currentSrc, tint })
+    return tint
+  }
+  const match = (root: HTMLElement) => {
+    const tone = root.querySelector(":scope > .tone") as HTMLElement | null
+    if (!tone) return
+    const box = root.getBoundingClientRect()
+    const grounds = new Map<Element, Tint>()
+    const groundOf = (one: Element): Tint => {
+      const known = grounds.get(one)
+      if (known) return known
+      const style = getComputedStyle(one)
+      let tint = tints(style.backgroundColor)[0] ?? [0, 0, 0, 0]
+      // Its layers, the last one the lowest.
+      for (const layer of style.backgroundImage.split(/,\s*(?=[a-z-]+-gradient\()/).reverse()) {
+        const stops = tints(layer)
+        if (stops.length) tint = over(mean(stops), tint)
+      }
+      const shown = one instanceof HTMLImageElement ? picture(one) : null
+      if (shown) tint = over(shown, tint)
+      tint = [tint[0], tint[1], tint[2], tint[3] * Number(style.opacity)]
+      grounds.set(one, tint)
+      return tint
+    }
+    const points: Tint[] = []
+    for (const x of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+      for (const y of [0.125, 0.375, 0.625, 0.875]) {
+        let tint: Tint = [0, 0, 0, 0]
+        for (const one of document.elementsFromPoint(box.left + box.width * x, box.top + box.height * y)) {
+          if (root.contains(one)) continue
+          tint = over(tint, groundOf(one))
+          if (tint[3] > 0.99) break
+        }
+        if (tint[3] > 0) points.push(tint)
+      }
+    }
+    const [r, g, b, a] = mean(points)
+    const grey = 0.213 * r + 0.715 * g + 0.072 * b
+    const vivid = (c: number) => Math.min(255, Math.max(0, grey + (c - grey) * 1.4))
+    const glass = tints(getComputedStyle(root).backgroundColor)[0] ?? [0, 0, 0, 0]
+    const flat = over(glass, [vivid(r), vivid(g), vivid(b), a ? 1 : 0])
+    tone.style.background = `rgb(${flat.slice(0, 3).map(Math.round).join(" ")})`
+  }
   const pull = (event: PointerEvent) => {
     if (event.button !== 0) return
     const target = event.target as Element | null
@@ -198,6 +278,7 @@
     const bottom = window.visualViewport?.height ?? innerHeight
     if (opening && event.pointerType !== "mouse" && event.clientY > bottom - EDGE) return
     cancelAnimationFrame(coast)
+    if (opening) match(root)
     pulled = false
     const from = event.clientY
     const fromX = event.clientX
@@ -452,6 +533,8 @@
       }
     }
     const fromHeight = root.getBoundingClientRect().height - lifted()
+    // Opened by a tap or from outside (a pull has it from its press).
+    if (shown === "bar" && !following) match(root)
     shown = next
     // Held at its height, the played songs kept out, until what the view holds is drawn (its slots
     // may come a frame later): the song does not jump down and back before the list is scrolled.
@@ -551,17 +634,17 @@
   // `.ground` over the glass, its opacity; the owner, 2026-12-19: "la transparencia de fondo también
   // sea progresiva"): a layer of its own, so that nothing else is styled or painted again on each
   // frame (as it was with a property every row inherited; the owner, 2026-12-20: "funciona mucho
-  // menos fluido que en Deck mobile"), the blur under it
-  // dropped once it is opaque (`data-solid`): none to work out on every frame while it stays open.
+  // menos fluido que en Deck mobile"), over
+  // the glass's tone (below), not the glass.
   // Open, it is opaque at its open height, a short queue's too (the song's ground is the surface
   // only then): the way to full is half the screen, or the open height when it is less.
   // `shown` `high` tall of its `full`, the bar `bar` tall: from `lower` as it moves, from its
   // size at rest.
   let shadeWas = -1
-  // Its ground this opaque (half its way), what shows through it (7%) is not told blurred from
-  // sharp: no blur to work out under it from there (`data-sharp`), as it moves too (the owner,
-  // 2026-12-20: "¿se puede optimizar más?"). Opaque (`data-solid`) only at 1.
-  const SOLID = 0.5
+  // Off the bar, no glass at all (`data-opaque`; the owner, 2026-12-21: "quitar la transparencia al
+  // empezar la animación, usando un tono lo más similar teniendo en cuenta lo que hay detrás"): the
+  // tone the glass had (`match`) in its place, nothing blurred nor seen through while it moves. Back
+  // at the bar, the tone fades into the glass. `data-solid` only at 1.
   const shadeAt = (root: HTMLElement, high: number, full: number, bar: number) => {
     const way = shown !== "bar" && full - bar > 1 ? Math.min(full - bar, innerHeight / 2) : innerHeight / 2
     const k = Math.min(1, Math.max(0, (high - bar) / way))
@@ -571,7 +654,7 @@
     const ground = root.querySelector(":scope > .ground") as HTMLElement | null
     if (ground) ground.style.opacity = k.toFixed(3)
     root.toggleAttribute("data-solid", k >= 1)
-    root.toggleAttribute("data-sharp", k >= SOLID)
+    root.toggleAttribute("data-opaque", k > 0.005)
     $emit("shade", k)
   }
   const shading = new ResizeObserver(() => {
@@ -626,6 +709,7 @@
     <span class="spectrum"><DotSpectrum :if="spectrum" :source="spectrum" :active="isPlaying" :bands="32" :rows="8" :look="spectrumLook" :peaks="peaks" /></span>
     <span class="tool"><IconKey :if="liked !== null && liked !== undefined" :icon="ICONS.heart" :label="say('like', 'Like')" :pressed="flag(liked)" @click="$emit('like')" /></span>
   </div>
+  <i class="tone" aria-hidden="true"></i>
   <i class="ground" aria-hidden="true"></i>
 </div></div>
 
@@ -666,8 +750,11 @@
   .ground { position: absolute; z-index: -1; inset: 0; background: var(--mm-surface); opacity: 0; pointer-events: none; }
   /* Alone at the bottom: room for the home indicator under it. */
   .place-edge { padding-bottom: max(var(--mm-space-3), env(safe-area-inset-bottom)); }
-  /* Half open or more, its ground all but opaque: no blur to work out under it (`SOLID`). */
-  .phone-player[data-sharp] { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  /* Off the bar, the glass's tone in its place (`match`), under the surface; back at it, it fades
+     into the glass. */
+  .tone { position: absolute; z-index: -1; inset: 0; opacity: 0; transition: opacity .25s linear; pointer-events: none; }
+  .phone-player[data-opaque] > .tone { opacity: 1; transition: none; }
+  .phone-player[data-opaque] { backdrop-filter: none; -webkit-backdrop-filter: none; }
 
   /* The bar is pulled up from anywhere on it: the browser keeps its hands off the drag. */
   .view-bar { touch-action: none; }
