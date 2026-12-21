@@ -93,10 +93,10 @@
   // hasta que se levante de la pantalla"): its top follows the finger, in plain script, frame by
   // frame, and only once the finger is lifted does it glide, open or shut, by how far it went and
   // how fast.
-  // - From the bar, a pull up opens the queue under the finger: the panel grows with it, the song at
-  //   its top, and the last played song peeks in over it as it reaches its full height.
+  // - From the bar, a pull up opens the queue under the finger: the panel comes up with it, the song
+  //   at its top; let go, it goes on up to there, and then the last played song peeks in over it.
   // - Open, a pull down from the grip brings the top down with the finger, at any time, to the bar's
-  //   height at most: in the queue the song meets the top as it lands. (The veil over the screen
+  //   height at most: in the queue first down to the song, which stays where it is, then with it. (The veil over the screen
   //   does too: views/colibri/phone.html.)
   // - Anywhere else on it (the queue's rows, the song, the details, the foot), the finger scrolls
   //   the queue or the details; down past their top, the panel comes down with it from there, but
@@ -125,68 +125,94 @@
   // A pull that opens the queue: `go` tells it the open height once the queue is drawn.
   let following: { drawn: (full: number) => void } | null = null
   const ease = (t: number) => 1 - Math.pow(1 - t, 3)
-  // How it moves (the owner, 2026-12-20: "sigue con problemas de rendimiento … ¿se usa
-  // translate?"): not its height, which laid the whole panel out again on every frame (every row of
-  // the queue, the song held at its top), but moved as Deck's queue is, by translation alone. While
-  // it moves the panel stands drawn at its open height, `lift` px down from where it stands open:
-  // the panel (its top, the grip and the list with it) goes down `lift`, the window the list shows
-  // through (`.window`) and the foot go back up as much, so the foot stays on the screen's edge and
-  // the list is cut off above it; the list goes down again inside the window, riding with the top.
-  // Nothing is laid out or painted again: the compositor moves the layers. At rest, none of it.
+  // How it moves: not its height, which laid the whole panel out again on every frame, but by
+  // translation, and by one alone (the owner, 2026-12-21: "hacer una sola animación, en dos
+  // tramos"). While it moves the panel stands drawn at its open height, `lift` px down from where it
+  // stands open, all it holds with it, and goes down behind the foot (`.tools`), which stays put
+  // over it on a ground like the panel's. Nothing is laid out nor painted again: the compositor
+  // moves one layer. The queue's scroll changes only on the way's first stretch (`Way`).
   // Not reactive (plain closure state, written on every frame): `lifted()`, how far down it is
   // drawn; `sliding()`, whether `slide` is moving it (a press waits for it to end).
-  const { lower, settle, slide, lifted, sliding } = (() => {
+  //
+  // The stretch by the open height, where the played songs peek over the song: as the panel's top
+  // comes down to the song, the list scrolls as much, so the song and all under it stay where they
+  // are on the screen; past `span` the song is at the top, and the panel moves whole. With the song
+  // out of view (the list scrolled up among the played ones), it comes to the top in half the way.
+  // None when the song is at the top already (none played, or the list scrolled down past it).
+  type Way = { list: HTMLElement; from: number; to: number; span: number; at: number }
+  const { lower, settle, slide, wayOf, lifted, sliding } = (() => {
     let lift = 0
     let frame = 0
-    const lower = (root: HTMLElement, by: number, full: number, bar: number) => {
-      lift = by > 0.5 ? by : 0
-      const down = lift ? `translateY(${lift}px)` : ""
-      const up = lift ? `translateY(${-lift}px)` : ""
-      root.toggleAttribute("data-moving", !!lift)
-      root.style.transform = down
-      const shows = root.querySelector(":scope > .window") as HTMLElement | null
-      const list = shows?.querySelector(":scope > .list") as HTMLElement | null
-      const tools = root.querySelector(":scope > .tools") as HTMLElement | null
-      if (shows) shows.style.transform = up
-      if (list) list.style.transform = down
-      if (tools) tools.style.transform = up
+    let pinned = false
+    const wayOf = (root: HTMLElement, full: number, bar: number): Way | null => {
+      const list = shown === "queue" ? (root.querySelector(":scope > .list") as HTMLElement | null) : null
+      if (!list) return null
+      const from = list.scrollTop
+      const to = songAt()
+      if (to - from < 1) {
+        // Songs under it, scrolled past: its ground goes with it as the panel's clears.
+        root.parentElement?.toggleAttribute("data-under", from - to >= 1)
+        return null
+      }
+      // A short queue does not scroll as far as the song: room for it, while it moves.
+      const short = to - (list.scrollHeight - list.clientHeight)
+      if (short > 0) {
+        pinned = true
+        root.style.height = `${full}px`
+        list.style.paddingBottom = `${Math.ceil(short)}px`
+      }
+      return { list, from, to, span: to - from <= full - bar ? to - from : (full - bar) / 2, at: from }
+    }
+    const lower = (root: HTMLElement, by: number, full: number, bar: number, way?: Way | null) => {
+      // With the list's scroll, in whole pixels as the scroll is: the song does not shake.
+      lift = by <= 0.5 ? 0 : way && by < way.span ? Math.round(by) : by
+      root.parentElement?.toggleAttribute("data-moving", !!lift)
+      root.style.transform = lift ? `translateY(${lift}px)` : ""
+      if (way) {
+        const at = lift >= way.span ? way.to : way.from + ((way.to - way.from) * lift) / way.span
+        if (at !== way.at) way.list.scrollTop = way.at = at
+      }
       shadeAt(root, full - lift, full, bar)
     }
     // Back at rest where it stands.
     const settle = (root: HTMLElement) => {
-      if (!lift && !root.hasAttribute("data-moving")) return
+      if (pinned) {
+        pinned = false
+        root.style.height = ""
+        const list = root.querySelector(":scope > .list") as HTMLElement | null
+        if (list) list.style.paddingBottom = ""
+      }
       lift = 0
-      root.removeAttribute("data-moving")
+      root.parentElement?.removeAttribute("data-moving")
+      root.parentElement?.removeAttribute("data-under")
       root.style.transform = ""
-      for (const part of root.querySelectorAll(":scope > .window, :scope > .window > .list, :scope > .tools")) (part as HTMLElement).style.transform = ""
     }
-    // From `from` px down to `to`, eased, `each` told how far along (0 to 1) on every frame.
-    const slide = (root: HTMLElement, from: number, to: number, full: number, bar: number, each?: (k: number) => void) =>
+    // From `from` px down to `to`, eased.
+    const slide = (root: HTMLElement, from: number, to: number, full: number, bar: number, way: Way | null, span = GLIDE.duration) =>
       new Promise<void>((done) => {
         cancelAnimationFrame(frame)
         const t0 = performance.now()
         const step = (now: number) => {
-          const t = Math.min(1, (now - t0) / GLIDE.duration)
-          const k = ease(t)
-          lower(root, from + (to - from) * k, full, bar)
-          each?.(k)
+          const t = Math.min(1, Math.max(0, (now - t0) / span))
+          lower(root, from + (to - from) * ease(t), full, bar, way)
           if (t < 1) return void (frame = requestAnimationFrame(step))
           frame = 0
           done()
         }
-        lower(root, from, full, bar)
-        each?.(0)
+        lower(root, from, full, bar, way)
         frame = requestAnimationFrame(step)
       })
-    return { lower, settle, slide, lifted: () => lift, sliding: () => frame !== 0 }
+    return { lower, settle, slide, wayOf, lifted: () => lift, sliding: () => frame !== 0 }
   })()
+  // How long the played song takes to peek in over the song, once the panel is up.
+  const PEEK_SPAN = 220
   // The bar's height: the room the slot holds (`hold`), or worked out from its parts.
   const barHeight = (root: HTMLElement): number => {
     const slot = $self(".phone-slot") as HTMLElement | null
     if (slot?.classList.contains("held")) return slot.offsetHeight
     const style = getComputedStyle(root)
     const part = (name: string) => ($self(name) as HTMLElement | null)?.offsetHeight ?? 0
-    return (parseFloat(style.borderTopWidth) || 0) + part(".grip") + part(".song") + part(".tools") + (parseFloat(style.paddingBottom) || 0)
+    return (parseFloat(style.borderTopWidth) || 0) + part(".grip") + part(".song") + (parseFloat(style.paddingBottom) || 0)
   }
   // The bar's glass as one flat colour (`.tone`): what is behind the bar, averaged over a grid of
   // points (each one's stack of grounds, pictures too, down to an opaque one), as saturated as the
@@ -229,8 +255,8 @@
     return tint
   }
   const match = (root: HTMLElement) => {
-    const tone = root.querySelector(":scope > .tone") as HTMLElement | null
-    if (!tone) return
+    const slot = root.parentElement
+    if (!slot) return
     const box = root.getBoundingClientRect()
     const grounds = new Map<Element, Tint>()
     const groundOf = (one: Element): Tint => {
@@ -254,7 +280,7 @@
       for (const y of [0.125, 0.375, 0.625, 0.875]) {
         let tint: Tint = [0, 0, 0, 0]
         for (const one of document.elementsFromPoint(box.left + box.width * x, box.top + box.height * y)) {
-          if (root.contains(one)) continue
+          if (slot.contains(one)) continue
           tint = over(tint, groundOf(one))
           if (tint[3] > 0.99) break
         }
@@ -266,7 +292,8 @@
     const vivid = (c: number) => Math.min(255, Math.max(0, grey + (c - grey) * 1.4))
     const glass = tints(getComputedStyle(root).backgroundColor)[0] ?? [0, 0, 0, 0]
     const flat = over(glass, [vivid(r), vivid(g), vivid(b), a ? 1 : 0])
-    tone.style.background = `rgb(${flat.slice(0, 3).map(Math.round).join(" ")})`
+    const colour = `rgb(${flat.slice(0, 3).map(Math.round).join(" ")})`
+    for (const tone of slot.querySelectorAll(".tone")) (tone as HTMLElement).style.background = colour
   }
   const pull = (event: PointerEvent) => {
     if (event.button !== 0) return
@@ -294,25 +321,23 @@
     let height = startH
     // Drawn at its open height (`lower`): open when pressed, or opening once the queue is drawn.
     let whole = !opening
-    // The queue's scroll at the open height (opening: the last played song peeking over the song).
-    let topFrom = shown === "queue" ? (list()?.scrollTop ?? 0) : 0
-    // The song's place in the list (`songAt`), read once: reading it on every frame, after the
-    // height is set, had the browser lay the panel out twice a frame.
-    let songTop = songAt()
+    // The queue's scroll on the way (`Way`), worked out as the panel leaves its open height.
+    let way: Way | null | undefined
+    // As far up as the finger takes it: opening, not to the played song, which peeks in after.
+    let most = Infinity
     let last = from
     let lastAt = event.timeStamp
     let speed = 0
     let ready: Promise<void> = Promise.resolve()
-    // The panel `h` tall. In the queue its scroll goes with it: at the bar's height the song at the
-    // top (where the bar has it), at the open height where it was.
+    // The panel `h` tall.
     const size = (h: number) => {
       height = h
-      if (whole) lower(root, fullH - h, fullH, barH)
-      else root.style.height = `${h}px`
-      const queue = shown === "queue" ? list() : null
-      if (!queue || !(fullH > barH)) return
-      const k = Math.min(1, Math.max(0, (h - barH) / (fullH - barH)))
-      queue.scrollTop = songTop + (topFrom - songTop) * k
+      if (!whole) {
+        root.style.height = `${h}px`
+        return
+      }
+      if (way === undefined && fullH - h > 0.5) way = wayOf(root, fullH, barH)
+      lower(root, fullH - h, fullH, barH, way)
     }
     const startOpening = () => {
       let opened = () => {}
@@ -321,9 +346,10 @@
         drawn: (full) => {
           fullH = Math.max(full, barH)
           whole = true
-          songTop = songAt()
-          topFrom = songTop - peek
-          size(Math.min(height, fullH))
+          root.style.height = ""
+          way = wayOf(root, fullH, barH)
+          most = fullH - (way?.span ?? 0)
+          size(Math.min(height, most))
           opened()
         }
       }
@@ -352,7 +378,7 @@
       if (dt > 0) speed = (moved.clientY - last) / dt
       last = moved.clientY
       lastAt = moved.timeStamp
-      if (opening) return size(Math.max(barH, fullH ? Math.min(fullH, startH - by) : startH - by))
+      if (opening) return size(Math.max(barH, Math.min(most, startH - by)))
       if (!pane) return size(Math.min(startH, Math.max(barH, startH - by)))
       // What is under the finger scrolls; down past its top, the panel comes down from there.
       const back = Math.max(0, Math.min(by, s0))
@@ -362,14 +388,14 @@
       if (rest <= 0) {
         height = startH
         lower(root, 0, fullH, barH)
+        way = undefined
         return
       }
-      topFrom = 0
       size(Math.min(startH, Math.max(barH, startH - rest)))
     }
-    const glide = (to: number, end: () => void) => {
+    const glide = (to: number, end: () => void, took?: number) => {
       const h0 = height
-      const span = still() ? 0 : 120 + 200 * Math.min(1, Math.abs(to - h0) / Math.max(1, Math.abs(startH - barH) || fullH - barH))
+      const span = still() ? 0 : took ?? 120 + 200 * Math.min(1, Math.abs(to - h0) / Math.max(1, Math.abs(startH - barH) || fullH - barH))
       const t0 = performance.now()
       const step = (now: number) => {
         const t = span ? Math.min(1, (now - t0) / span) : 1
@@ -398,16 +424,20 @@
       const taken = ended.type === "pointercancel"
       if (opening) {
         await ready
-        const k = (height - barH) / Math.max(1, fullH - barH)
+        const k = (height - barH) / Math.max(1, most - barH)
         const open = !taken && (speed < -FLICK || (k > 1 / 3 && speed < FLICK))
-        glide(open ? fullH : barH, () => {
-          following = null
-          if (!open) return shut()
+        const opened = () => {
           dragging = false
           delete root.dataset.pulled
-          root.style.height = ""
           settle(root)
           tall = fullH
+        }
+        glide(open ? most : barH, () => {
+          following = null
+          if (!open) return shut()
+          // Up: what was played last peeks in over the song.
+          if (most < fullH) glide(fullH, opened, PEEK_SPAN)
+          else opened()
         })
         return
       }
@@ -510,22 +540,18 @@
       return
     }
     // Closed by a tap (the grip, the song in the details, the veil): it goes down as it stands
-    // open, as a pull takes it down, the bar drawn once it is there. In the queue the song meets
-    // its top as it lands (from far down the list, the list is put back at it first).
+    // open, as a pull takes it down, the bar drawn once it is there.
     if (next === "bar" && shown !== "bar" && !landed && !dragging && !sliding() && !still()) {
       const full = root.getBoundingClientRect().height - lifted()
       const bar = barHeight(root)
       if (full - bar > 1) {
-        const list = shown === "queue" ? ($self(".list") as HTMLElement | null) : null
-        const to = songAt()
-        let at = list?.scrollTop ?? 0
-        if (list && Math.abs(at - to) > list.clientHeight) list.scrollTop = at = to
+        const way = wayOf(root, full, bar)
         dragging = true
-        await slide(root, lifted(), full - bar, full, bar, list ? (k) => (list.scrollTop = at + (to - at) * k) : undefined)
+        await slide(root, lifted(), full - bar, full, bar, way)
         dragging = false
         // Asked open again on its way down: back up.
         if (view === shown) {
-          await slide(root, lifted(), 0, full, bar)
+          await slide(root, lifted(), 0, full, bar, way)
           settle(root)
           return
         }
@@ -540,8 +566,8 @@
     // may come a frame later): the song does not jump down and back before the list is scrolled.
     // Meanwhile the parts that go (the queue, the details) are not taken for a change in place.
     switching = true
-    root.style.height = `${fromHeight}px`
     settle(root)
+    root.style.height = `${fromHeight}px`
     root.style.setProperty("--phone-played-shown", "none")
     await drawn(root, next)
     await new Promise<void>((done) => requestAnimationFrame(() => done()))
@@ -565,20 +591,23 @@
     for (const opened of $$self(".played, .queue, .details, .actions")) {
       ;(opened as HTMLElement).animate({ opacity: [0, 1] }, { ...GLIDE, delay: 100, fill: "backwards" })
     }
-    // The played song peeking over the song comes in as the top rises: from the details (the
-    // panel as tall but for the peek) the song stays put.
-    const list = next === "queue" && peek ? ($self(".list") as HTMLElement | null) : null
-    const end = list?.scrollTop ?? 0
-    const peeking = list ? (k: number) => (list.scrollTop = end + peek * (1 - k)) : undefined
-    // Taller: it rises from where it was, by translation (`lower`), drawn at its open height.
+    // Taller: it rises from where it was, by translation (`lower`), drawn at its open height: up to
+    // the song, then the last played one peeks in over it (from the details, only that).
     if (toHeight > fromHeight + 1) {
       dragging = true
-      await slide(root, toHeight - fromHeight, 0, toHeight, barHeight(root), peeking)
+      const bar = barHeight(root)
+      const way = wayOf(root, toHeight, bar)
+      const span = way?.span ?? 0
+      if (span && toHeight - fromHeight > span + 1) await slide(root, toHeight - fromHeight, span, toHeight, bar, way)
+      await slide(root, span ? Math.min(span, toHeight - fromHeight) : toHeight - fromHeight, 0, toHeight, bar, way, span ? PEEK_SPAN : undefined)
       dragging = false
       settle(root)
       return hold()
     }
     // Shorter (from one open view to another): its height goes down, the rare case left to it.
+    const list = next === "queue" && peek ? ($self(".list") as HTMLElement | null) : null
+    const end = list?.scrollTop ?? 0
+    const peeking = list ? (k: number) => (list.scrollTop = end + peek * (1 - k)) : undefined
     dragging = true
     const t0 = performance.now()
     const step = (now: number) => {
@@ -644,17 +673,18 @@
   // Off the bar, no glass at all (`data-opaque`; the owner, 2026-12-21: "quitar la transparencia al
   // empezar la animación, usando un tono lo más similar teniendo en cuenta lo que hay detrás"): the
   // tone the glass had (`match`) in its place, nothing blurred nor seen through while it moves. Back
-  // at the bar, the tone fades into the glass. `data-solid` only at 1.
+  // at the bar, the tone fades into the glass. The foot and the song held at the list's top, which
+  // the list goes under, have the same two of their own.
   const shadeAt = (root: HTMLElement, high: number, full: number, bar: number) => {
     const way = shown !== "bar" && full - bar > 1 ? Math.min(full - bar, innerHeight / 2) : innerHeight / 2
     const k = Math.min(1, Math.max(0, (high - bar) / way))
     if (Math.abs(k - shadeWas) < 0.01 && k !== 0 && k !== 1) return
     if (k === shadeWas) return
     shadeWas = k
-    const ground = root.querySelector(":scope > .ground") as HTMLElement | null
-    if (ground) ground.style.opacity = k.toFixed(3)
-    root.toggleAttribute("data-solid", k >= 1)
-    root.toggleAttribute("data-opaque", k > 0.005)
+    const slot = root.parentElement
+    for (const ground of slot?.querySelectorAll(".ground") ?? []) (ground as HTMLElement).style.opacity = k.toFixed(3)
+    slot?.toggleAttribute("data-solid", k >= 1)
+    slot?.toggleAttribute("data-opaque", k > 0.005)
     $emit("shade", k)
   }
   const shading = new ResizeObserver(() => {
@@ -667,11 +697,12 @@
     if (root) shading.observe(root)
     watch()
     hold()
-    root?.addEventListener("click", swallow, true)
+    const slot = $self(".phone-slot") as HTMLElement | null
+    slot?.addEventListener("click", swallow, true)
     // Every press starts afresh, even one that never reaches `pull` (a menu's key stops its
     // press): a pull that ended with no click after it (a touch that scrolled the list) left
     // `pulled` set, and the next tap's click was taken (the queue's ⋮ wanted two).
-    root?.addEventListener("pointerdown", fresh, true)
+    slot?.addEventListener("pointerdown", fresh, true)
   })
   $destroyed(() => {
     seen.disconnect()
@@ -679,10 +710,10 @@
   })
 </script>
 
-<div class="phone-slot"><div class="phone-player" data-tone="dark" :class="`view-${shown} place-${place}`" @pointerdown="pull($event)">
+<div class="phone-slot" @pointerdown="pull($event)"><div class="phone-player" data-tone="dark" :class="`view-${shown} place-${place}`">
   <button type="button" class="grip" :aria-label="isOpen ? say('hideQueue', 'Close') : say('queue', 'Show the queue')"
           :aria-expanded="shown === 'queue' ? 'true' : 'false'" @click="grip()"><i></i></button>
-  <div class="window"><div class="list">
+  <div class="list">
     <div class="played"><slot.played></slot.played></div>
     <div class="song">
       <button type="button" class="open" :aria-label="shown === 'details' ? say('close', 'Close the details') : say('open', 'Show the details')"
@@ -699,38 +730,45 @@
         <IconKey :icon="ICONS.next" filled :label="say('next', 'Next')" @click="$emit('next')" />
       </span>
       <span class="progress" aria-hidden="true"><b :style="`width: ${share}%`"></b></span>
+      <i class="tone" aria-hidden="true"></i>
+      <i class="ground" aria-hidden="true"></i>
     </div>
     <div class="queue"><slot></slot></div>
     <div :if="shown === 'details'" class="details"><div class="details-in"><slot.details></slot.details></div></div>
     <div :if="shown === 'details'" class="actions"><slot.actions></slot.actions></div>
-  </div></div>
-  <div class="tools">
-    <span class="tool"><IconKey :if="searching !== null && searching !== undefined" :icon="ICONS.search" :label="say('search', 'Search')" :pressed="flag(searching)" @click="$emit('search')" /></span>
-    <span class="spectrum"><DotSpectrum :if="spectrum" :source="spectrum" :active="isPlaying" :bands="32" :rows="8" :look="spectrumLook" :peaks="peaks" /></span>
-    <span class="tool"><IconKey :if="liked !== null && liked !== undefined" :icon="ICONS.heart" :label="say('like', 'Like')" :pressed="flag(liked)" @click="$emit('like')" /></span>
   </div>
   <i class="tone" aria-hidden="true"></i>
   <i class="ground" aria-hidden="true"></i>
+</div>
+<div class="tools" data-tone="dark" :class="`place-${place}`">
+  <i class="tone" aria-hidden="true"></i>
+  <i class="ground" aria-hidden="true"></i>
+  <span class="tool"><IconKey :if="searching !== null && searching !== undefined" :icon="ICONS.search" :label="say('search', 'Search')" :pressed="flag(searching)" @click="$emit('search')" /></span>
+  <span class="spectrum"><DotSpectrum :if="spectrum" :source="spectrum" :active="isPlaying" :bands="32" :rows="8" :look="spectrumLook" :peaks="peaks" /></span>
+  <span class="tool"><IconKey :if="liked !== null && liked !== undefined" :icon="ICONS.heart" :label="say('like', 'Like')" :pressed="flag(liked)" @click="$emit('like')" /></span>
 </div></div>
 
 <style scoped>
   /* Its room in the page: the bar's (`hold`), the panel over it, anchored at its bottom. */
-  .phone-slot { position: relative; display: grid; align-items: end; }
+  .phone-slot { position: relative; display: grid; align-items: end; --foot: 2.5rem; --foot-end: var(--mm-space-3); }
+  /* It rises from the bottom when it first appears, a song begun (the owner, 2026-12-17). */
+  .phone-slot { animation: player-in .32s var(--mm-ease); }
   .phone-slot.held > .phone-player { position: absolute; left: 0; right: 0; bottom: 0; }
   .phone-player {
     position: relative;
     /* In a box taller than it, it sits at the bottom. */
     align-self: end;
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
     overflow: hidden;
-    padding: 0 var(--mm-space-3) var(--mm-space-3);
+    /* Under the list, the foot's room (`.tools`, over it). */
+    padding: 0 var(--mm-space-3) calc(var(--mm-space-3) + var(--foot) + var(--foot-end));
     border-width: var(--mm-border-width) var(--mm-border-width) 0;
     border-style: solid;
     border-color: var(--mm-glass-rim);
     border-radius: var(--mm-radius-lg) var(--mm-radius-lg) 0 0;
     /* Dark in either tone, the desktop's player bar's smoked glass (the owner, 2026-12-17); as it
-       opens, the surface comes over the glass with it (`.ground`), opaque once it is open. */
+       opens, `.tone` and `.ground` take its place. */
     isolation: isolate;
     background: color-mix(in srgb, var(--mm-glass-deep) 85%, transparent);
     /* The library goes on behind it (views/colibri/phone.html): a little blur, so what passes under
@@ -740,21 +778,22 @@
     color: var(--mm-fg);
     box-shadow: var(--mm-shadow-up);
     container-type: inline-size;
-    /* It rises from the bottom when it first appears, a song begun (the owner, 2026-12-17). */
-    animation: player-in .32s var(--mm-ease);
     /* A surface pulled and scrolled by hand: a drag does not select its text. */
     user-select: none;
     -webkit-user-select: none;
   }
-  /* The open panel's surface over the glass, as opaque as it is open (`shading`). */
-  .ground { position: absolute; z-index: -1; inset: 0; background: var(--mm-surface); opacity: 0; pointer-events: none; }
+  /* Off the bar, in place of the glass: its tone (`match`), and over it the open panel's surface, as
+     opaque as it is open (`shadeAt`). Back at the bar, the tone fades into the glass. By opacity,
+     on layers of their own: a colour changing on every frame would be painted again on each. */
+  .tone, .ground { position: absolute; z-index: -1; inset: 0; opacity: 0; pointer-events: none; }
+  .tone { background: var(--mm-surface); transition: opacity .25s linear; }
+  .ground { background: var(--mm-surface); }
   /* Alone at the bottom: room for the home indicator under it. */
-  .place-edge { padding-bottom: max(var(--mm-space-3), env(safe-area-inset-bottom)); }
-  /* Off the bar, the glass's tone in its place (`match`), under the surface; back at it, it fades
-     into the glass. */
-  .tone { position: absolute; z-index: -1; inset: 0; opacity: 0; transition: opacity .25s linear; pointer-events: none; }
-  .phone-player[data-opaque] > .tone { opacity: 1; transition: none; }
-  .phone-player[data-opaque] { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .place-edge { --foot-end: max(var(--mm-space-3), env(safe-area-inset-bottom)); }
+  [data-opaque] .tone { opacity: 1; transition: none; }
+  /* Open, the surface alone: at an edge between two pixels a thread of the tone would show. */
+  [data-solid] .tone { opacity: 0; }
+  [data-opaque] > .phone-player { backdrop-filter: none; -webkit-backdrop-filter: none; }
 
   /* The bar is pulled up from anywhere on it: the browser keeps its hands off the drag. */
   .view-bar { touch-action: none; }
@@ -765,11 +804,8 @@
 
   /* The list: the played songs, the song, then the next ones or the details. The queue scrolls
      whole; the details scroll between the song and their keys. */
-  /* What the list shows through: at rest, all of the row. Moving (`lower`), it stays put over the
-     foot as the panel goes down, and cuts the list off there. */
-  .window { min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); }
-  [data-moving] > .window { overflow: clip; }
-  [data-moving], [data-moving] > .window, [data-moving] > .window > .list, [data-moving] > .tools { will-change: transform; }
+  [data-moving] > .phone-player { will-change: transform; }
+  [data-moving] .ground { will-change: opacity; }
   .list { min-height: 0; }
   .view-queue .list { max-height: calc(var(--phone-queue-height, 60vh) + var(--phone-peek-now, 0px)); overflow: auto; overflow-anchor: none; overscroll-behavior: contain; touch-action: none; }
   .view-details .list { display: flex; flex-direction: column; min-height: var(--phone-queue-height, 60vh); max-height: var(--phone-details-height, 80vh); }
@@ -797,12 +833,14 @@
   }
   /* In the queue, the song held at the list's top as the next songs scroll up under it (the owner,
      2026-12-18: "haría sticky la pista en curso", "fijarla arriba"), on the panel's own ground. */
-  /* Its own ground only once the panel is opaque (`data-solid`), and the panel's own then: while it
-     moves, the panel's glass alone, one ground (the owner, 2026-12-20: "tiene un background
-     adicional, que queda mal, debería ser un solo background"; a ground of its own over the glass
-     made it darker). Pulled, the queue's scroll keeps the song in its place, nothing under it. */
+  /* Its own ground once the panel is opaque (`data-solid`), and the panel's own then: one to the eye
+     (the owner, 2026-12-20: "debería ser un solo background"). While the panel moves it needs none,
+     nothing under it; but with the list scrolled past it (`data-under`), the panel's own
+     again. */
   .view-queue .song { position: sticky; z-index: 1; top: 0; }
-  .view-queue[data-solid] .song { background: var(--mm-surface); box-shadow: 0 0 0 var(--mm-space-2) var(--mm-surface); }
+  [data-solid] > .view-queue .song { background: var(--mm-surface); box-shadow: 0 0 0 var(--mm-space-2) var(--mm-surface); }
+  .song > :is(.tone, .ground) { display: none; inset: calc(-1 * var(--mm-space-2)); }
+  [data-under] > .view-queue .song > :is(.tone, .ground) { display: block; }
   .open { grid-row: 1 / 3; grid-column: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--mm-space-3); min-width: 0; padding: 0; border: 0; background: transparent; color: var(--mm-fg); text-align: left; font: inherit; cursor: pointer; }
   /* The cover's shadow crisp, not a halo (the owner, 2026-12-19: "tiene la sombra muy difusa"): the
      small one in place of the cover's own. */
@@ -819,10 +857,28 @@
   .progress b { display: block; height: 100%; border-radius: inherit; background: var(--mm-accent); }
   /* The foot: the search key at the start, the spectrum across the middle, ♥ at the end (the owner); each key's
      room kept when it is not there, so the spectrum stays centred. */
-  .tools { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem; align-items: center; gap: var(--mm-space-2); margin-top: var(--mm-space-3); }
+  /* Not in the panel but over its foot, so that the panel moves whole behind it. At the bar it has
+     no ground: the panel's glass is under it. */
+  .tools {
+    position: absolute;
+    isolation: isolate;
+    left: var(--mm-border-width);
+    right: var(--mm-border-width);
+    bottom: 0;
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem;
+    grid-template-rows: var(--foot);
+    align-items: center;
+    gap: var(--mm-space-2);
+    padding: var(--mm-space-3) var(--mm-space-3) var(--foot-end);
+    color: var(--mm-fg);
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
   .tool { display: grid; place-items: center; }
   .spectrum { height: 2rem; }
 
   @keyframes player-in { from { transform: translateY(100%); } }
-  @media (prefers-reduced-motion: reduce) { .phone-player { transition: none; animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .phone-slot { animation: none; } }
 </style>
