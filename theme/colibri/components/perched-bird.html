@@ -9,23 +9,31 @@
   // It fills its box's width and keeps its shape (25 by 15 pixels).
   //
   // Only when the list is longer than its pane (the owner, 2026-12-19: "que aparezca después de que
-  // salga el último elemento, y solamente si el contenido desborda"): where its box starts lies past
-  // the pane's room (its nearest scrolling ancestor, less the padding at its end); else not drawn,
-  // its box keeping no room. Now and then (every eight to fourteen seconds) it pecks twice at its
+  // salga el último elemento, y solamente si el contenido desborda"): its pane (its nearest scrolling
+  // ancestor) scrolls, by however little, without the bird's own room counted; else not drawn, its
+  // box keeping no room. Now and then (every eight to fourteen seconds) it pecks twice at its
   // twig: only its head nods down (the owner, 2026-12-20: "debería estar fijo en el fondo, y en la
   // animación mover sólo la cabeza"), the body and the twig still; not with reduced motion. The two
-  // pecks take 400ms together (the owner, 2026-12-20: "que dure 400ms").
+  // pecks take a second together (the owner, 2026-12-21: "ha quedado muy rápida, súbela a 1s"; 400ms before).
   //
   // On the pane's ground, as its dots are (the owner, 2026-12-20: "fijo en el fondo, igual que la
   // retícula"; then "la posición tiembla, se ve cortado … debería estar fijo en el fondo"): not in
   // the list at all but fixed (`position: fixed`) where its box is with the list at its end, under
-  // what scrolls (the cards pass over it, as over the dots), whole: there all along, the last one
+  // what scrolls (the cards pass over it, as over the dots), whole: there already, the last one
   // going up uncovers it (the owner, 2026-12-20: "debería aparecer de debajo del último elemento,
   // como si estuviera ahí siempre"); through their glass it shows as all under it does. Nothing follows the scroll:
   // its place is worked out again only when a size changes. Its box keeps the room for it
   // (`.perched-room`), empty. Before, it was in the list, moved against the scroll (a scroll-driven
   // animation) and seen through its box: it shook where the two did not agree (a phone's), and its
   // box cut it.
+  //
+  // Seen from when the last element's top goes up past the bird's (the owner, 2026-12-21: "visible
+  // desde que la parte superior del último elemento pasa por encima de la parte superior del
+  // pájaro") and `MARGIN` rem more ("ponle un pequeño margen para ocultarlo"): behind that one when it comes, never between two others or through them. One scroll
+  // offset (`from`), worked out with its place, and only compared on a scroll.
+  //
+  // On a phone its pane is one of a row that is swiped (views/workspace.html): the row holds its
+  // fixed boxes (a `transform`), so it goes with its pane and never shows over the library's.
   //
   // Where it rests (with the list at its end; none while the list fits its pane) is told as a
   // `perched-spot` event, bubbling, its detail that box on the screen (`{ left, right, top,
@@ -72,7 +80,7 @@
   ]
   // Each one's own pace, so two birds never peck together: eight to fourteen seconds apart, the
   // two pecks in `PECK_SPAN` (down, up, down, up, a quarter each).
-  const PECK_SPAN = 400
+  const PECK_SPAN = 1000
   const DOWN = [{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0, offset: 0.5 }, { opacity: 1, offset: 0.75 }, { opacity: 1 }]
   const UP = DOWN.map((frame) => ({ ...frame, opacity: 1 - frame.opacity }))
   let pecking = 0
@@ -102,13 +110,12 @@
     while (at && getComputedStyle(at).display === "contents") at = at.parentElement
     return at
   }
+  // Any scroll at all, so no list scrolls to an end without it (the owner, 2026-12-21: "aparece de
+  // repente, debería estar ahí"); its room left out, so drawing it never decides that it is drawn.
   const measure = () => {
-    const box = boxOf($self(".perched-bird"))
-    if (!box || !scroller) return
-    const style = getComputedStyle(box)
-    const start = box.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - parseFloat(style.marginTop || "0")
-    const room = scroller.clientHeight - parseFloat(getComputedStyle(scroller).paddingBottom || "0")
-    const past = start > room + 1
+    const room = $self(".perched-room") as HTMLElement | null
+    if (!room || !scroller) return
+    const past = scroller.scrollHeight - room.offsetHeight > scroller.clientHeight + 1
     if (past !== overflowing) overflowing = past
   }
   // Put at its resting place (where its box is with the list at its end, what follows it — rows,
@@ -138,11 +145,33 @@
         svg.style.top = `${2 * spot.top - at.top}px`
       }
     }
+    from = spot ? scroller.scrollTop + lastTop(box) - spot.top + MARGIN * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) : Infinity
+    reveal()
     const said = spot ? [spot.left, spot.right, spot.top, spot.bottom].map((at) => Math.round(at)).join(",") : ""
     if (said !== told) {
       told = said
       svg.dispatchEvent(new CustomEvent("perched-spot", { bubbles: true, detail: spot }))
     }
+  }
+  // The last of what comes before its box: a card, or a list's last row (its rows one height, the
+  // ones out of view stood for by hidden spacers: jq79's `:window`), from the foot of them all.
+  const lastTop = (box: HTMLElement): number => {
+    const before = box.previousElementSibling
+    if (!before) return -Infinity
+    const boundsOf = (what: Element): DOMRect => {
+      const range = document.createRange()
+      range.selectNodeContents(what)
+      return range.getBoundingClientRect()
+    }
+    const heightOf = (one: Element): number => (getComputedStyle(one).display === "contents" ? boundsOf(one) : one.getBoundingClientRect()).height
+    const last = Array.from(before.children).reverse().find((one) => getComputedStyle(one).visibility !== "hidden" && heightOf(one) > 0)
+    return last ? boundsOf(before).bottom - heightOf(last) : before.getBoundingClientRect().top
+  }
+  const MARGIN = 1
+  let from = Infinity
+  const reveal = () => {
+    const svg = $self(".perched-bird") as SVGElement | null
+    if (svg && scroller) svg.toggleAttribute("data-seen", scroller.scrollTop >= from)
   }
   const follow = () => {
     if (!frame) frame = requestAnimationFrame(pin)
@@ -164,6 +193,7 @@
     const holder = boxOf(svg)?.parentElement
     if (holder) watch.observe(holder)
     addEventListener("resize", follow)
+    scroller.addEventListener("scroll", reveal, { passive: true })
     measure()
     pin()
     peckLater(true)
@@ -171,6 +201,7 @@
   $destroyed(() => {
     watch.disconnect()
     removeEventListener("resize", follow)
+    scroller?.removeEventListener("scroll", reveal)
     cancelAnimationFrame(frame)
     clearTimeout(pecking)
   })
@@ -190,6 +221,8 @@
   /* Under what scrolls over it, on the ground (`pin` puts it there). */
   .perched-bird { display: none; position: fixed; z-index: -1; height: auto; fill: var(--mm-bird-rest, var(--mm-bird)); pointer-events: none; }
   .perched-bird.shown { display: block; }
+  /* Until the last element's top is past its own (`reveal`). */
+  .perched-bird:not([data-seen]) { visibility: hidden; }
   /* Lowered, the head's other pose: hidden but while it pecks. */
   .peck { opacity: 0; }
 </style>
