@@ -17,13 +17,15 @@
 
 pub mod cover;
 pub mod genres;
+pub mod json;
 pub mod song;
+pub mod wire;
 
 use std::collections::{BTreeMap, HashSet};
 
 use jackbird_ipod::add::{self, Ipod};
 use jackbird_ipod::artwork::{self, ArtworkDb, Format, Thumb};
-use jackbird_ipod::device::{Guid, find_guid};
+use jackbird_ipod::device::{Checksum, Guid, find_guid};
 use jackbird_ipod::library::{self, Command, Rows, schema::FILES};
 use jackbird_ipod::song::{Song, Stamp};
 use jackbird_ipod::{cdb, chunk, db, hash58, hash72, hashab, sysinfo};
@@ -137,6 +139,57 @@ pub fn plain_signing(
         _ => Err(err(
             "the iTunesDB is signed with hash72 or a scheme jackbird does not know: it does not write it (a nano 5G's iTunesCDB it does)",
         )),
+    }
+}
+
+/// Whether jackbird can write to an iPod with these files (each `None` when the drive lacks it): a
+/// nano 5G, 6G or 7G (an `iTunesCDB` signed with `hash72` or `hashAB`) whose `SysInfoExtended` is
+/// on its disk, or an iPod with an `iTunesDB` laid out as the 5G's that names no checksum (the
+/// iPod video 5G) or `hash58` verified for its GUID (the classic, the nano 3G/4G). Its error is
+/// the reason, in words; [`NO_SYSINFO`] when all it lacks is its `SysInfoExtended`.
+pub fn writable(
+    cdb: Option<&[u8]>,
+    db: Option<&[u8]>,
+    sysinfo: Option<&str>,
+    extended: Option<&str>,
+) -> Result<(), String> {
+    let only = "jackbird writes only to an iPod nano 5G, 6G or 7G, an iPod video 5G, or an iPod classic or nano 3G/4G";
+    let Some(raw) = cdb else {
+        let raw = db.ok_or_else(|| only.to_string())?;
+        let database = db::parse(raw).map_err(|e| e.to_string())?;
+        plain_signing(sysinfo, extended, raw, database.checksum_scheme).map_err(|e| format!("{only}: {}", e.0))?;
+        let tree = chunk::parse(raw).map_err(|e| e.to_string())?;
+        if !jackbird_ipod::itunesdb::is_plain_database(&tree) {
+            return Err(format!("{only}: this one's iTunesDB is laid out otherwise"));
+        }
+        return Ok(());
+    };
+    let data = cdb::inflate(raw).map_err(|e| e.to_string())?;
+    let database = db::parse(&data).map_err(|e| e.to_string())?;
+    // The nano 5G's Music names hash58 in the header, and signs with hash72.
+    if Checksum::from_scheme(database.checksum_scheme) != Some(Checksum::HashAb)
+        && hash72::Secret::from_database(raw).is_none()
+    {
+        return Err("jackbird writes only to an iPod nano 5G (hash72), 6G or 7G (hashAB)".into());
+    }
+    let text = extended.ok_or_else(|| NO_SYSINFO.to_string())?;
+    if sysinfo::extended_values(text).is_empty() {
+        return Err("its SysInfoExtended is empty".into());
+    }
+    Ok(())
+}
+
+/// Whether the library's post-process went as Apple's does: every command that failed failed
+/// only because the column it adds is there already (SQLite's message starts "duplicate column
+/// name", as its own `sqlite3_errmsg` gives it), as Apple's commands do on Apple's own schema.
+/// Each failure is a command's name and SQLite's message.
+pub fn post_process_failure(failed: &[(String, String)]) -> Result<(), Error> {
+    match failed
+        .iter()
+        .find(|(_, error)| !error.starts_with("duplicate column name"))
+    {
+        Some((name, error)) => Err(err(format!("the library's post-process failed at {name}: {error}"))),
+        None => Ok(()),
     }
 }
 
@@ -538,6 +591,21 @@ impl<S> Device<S> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_column_added_twice_is_the_only_failure_the_post_process_may_have() {
+        let duplicate = (
+            "AddAlbumArtistOrder".to_string(),
+            "duplicate column name: artist_order".to_string(),
+        );
+        assert_eq!(post_process_failure(&[]), Ok(()));
+        assert_eq!(post_process_failure(std::slice::from_ref(&duplicate)), Ok(()));
+        let other = ("InsertAlbumArtistOrder".to_string(), "no such table: album".to_string());
+        assert_eq!(
+            post_process_failure(&[duplicate, other]).unwrap_err().0,
+            "the library's post-process failed at InsertAlbumArtistOrder: no such table: album"
+        );
+    }
 
     #[test]
     fn random_bytes_take_eight_a_call() {
