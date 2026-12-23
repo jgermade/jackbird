@@ -1,4 +1,4 @@
-//! Adding MP3 and AAC songs to a mounted iPod nano 6G or 7G (N4c of
+//! Adding MP3 and AAC songs to a mounted iPod nano 5G, 6G or 7G (N4c of
 //! `RECORD/2026-11-14.ipod-sync.WIP.md`; AAC, S of `RECORD/2026-11-28.aac-m4a.WIP.md`), or to an
 //! iPod video 5G, whose `iTunesDB` has no library and no checksum (C3 of the first record).
 //!
@@ -31,7 +31,7 @@ use jackbird_ipod::artwork::{self, ArtworkDb, Format, Thumb};
 use jackbird_ipod::device::{Guid, find_guid};
 use jackbird_ipod::library::{self, schema::FILES};
 use jackbird_ipod::song::{FileType, GAPLESS_FROM_THE_FILE, Gapless, Song, Stamp};
-use jackbird_ipod::{appledouble, cdb, chunk, db, hash58, hashab, sysinfo};
+use jackbird_ipod::{appledouble, cdb, chunk, db, hash58, hash72, hashab, sysinfo};
 use jackbird_ipod_sqlite as sqlite;
 
 /// Why the iPod could not be read or written: what failed, in words.
@@ -99,13 +99,16 @@ fn random_bytes<const N: usize>() -> [u8; N] {
 /// How an iPod keeps its databases.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Kind {
-    /// The nano 6G and 7G: an `iTunesCDB` signed with `hashAB` for its GUID, beside its SQLite
-    /// library.
+    /// The nano 5G, 6G and 7G: an `iTunesCDB` beside its SQLite library, both signed: with
+    /// `hashAB` for its GUID (the 6G's and 7G's), or with `hash72` (the 5G's).
     Signed {
-        /// Its FireWire GUID, which its signatures are keyed on.
+        /// Its FireWire GUID, which `hashAB` is keyed on.
         guid: Guid,
         /// Its `SysInfoExtended`, for the library's post-process.
         extended: String,
+        /// The 5G's: the secret of the `hash72` signature Music wrote on its `iTunesCDB`, which
+        /// signs jackbird's; `None` for `hashAB`.
+        hash72: Option<hash72::Secret>,
     },
     /// The iPod video 5G, the classic 6G/7G and the nano 3G/4G: an `iTunesDB` alone, with no
     /// checksum (the 5G's), or signed with `hash58` for its GUID (the others').
@@ -153,7 +156,7 @@ pub fn plain_signing(root: &Path, raw: &[u8], scheme: u16) -> Result<Option<Guid
             Ok(Some(guid))
         }
         _ => Err(err(
-            "the iTunesDB is signed with hash72 (an iPod nano 5G) or a scheme jackbird does not know: it does not write it yet",
+            "the iTunesDB is signed with hash72 or a scheme jackbird does not know: it does not write it (a nano 5G's iTunesCDB it does)",
         )),
     }
 }
@@ -207,7 +210,7 @@ pub fn itunes(root: &Path) -> PathBuf {
     root.join("iPod_Control").join("iTunes")
 }
 
-/// Reads a mounted iPod nano 6G or 7G, an iPod video 5G (an `iTunesDB` with no checksum), or an
+/// Reads a mounted iPod nano 5G, 6G or 7G, an iPod video 5G (an `iTunesDB` with no checksum), or an
 /// iPod whose `iTunesDB` is signed with `hash58` (the classic 6G/7G, the nano 3G/4G).
 pub fn open(root: &Path) -> Result<Device, Error> {
     if !itunes(root).join("iTunesCDB").exists() && itunes(root).join("iTunesDB").exists() {
@@ -227,11 +230,14 @@ pub fn open(root: &Path) -> Result<Device, Error> {
         find_guid(&values, &Default::default(), None).ok_or_else(|| err("SysInfoExtended names no GUID"))?;
     let cdb_path = itunes(root).join("iTunesCDB");
     let raw = std::fs::read(&cdb_path).map_err(io(&cdb_path))?;
-    if !hashab::verify_database(&raw, &guid.0) {
-        return Err(err(
-            "the iTunesCDB on the iPod is not signed for its GUID; jackbird leaves it alone",
-        ));
-    }
+    // hashAB for its GUID (the nano 6G, 7G), else a hash72 signature of its own bytes (the 5G).
+    let hash72 = if hashab::verify_database(&raw, &guid.0) {
+        None
+    } else {
+        Some(hash72::Secret::from_database(&raw).ok_or_else(|| {
+            err("the iTunesCDB on the iPod is not signed for its GUID, nor with hash72; jackbird leaves it alone")
+        })?)
+    };
     let inflated = cdb::inflate(&raw).map_err(|e| err(format!("iTunesCDB: {e}")))?;
     let tree = chunk::parse(&inflated).map_err(|e| err(format!("iTunesCDB: {e}")))?;
     let mut rows = sqlite::read(&itunes(root).join("iTunes Library.itlp")).map_err(err)?;
@@ -252,7 +258,7 @@ pub fn open(root: &Path) -> Result<Device, Error> {
     let formats = artwork::album_art_formats(&extended);
     Ok(Device {
         root: root.to_path_buf(),
-        kind: Kind::Signed { guid, extended },
+        kind: Kind::Signed { guid, extended, hash72 },
         ipod: Ipod { tree, rows },
         copies: Vec::new(),
         removals: Vec::new(),
@@ -750,7 +756,7 @@ impl Device {
 
     /// Makes the new databases in `staging` and checks them.
     fn stage(&self, staging: &Path) -> Result<(), Error> {
-        let Kind::Signed { guid, extended } = &self.kind else {
+        let Kind::Signed { guid, extended, hash72 } = &self.kind else {
             return self.stage_plain(staging);
         };
         let itlp = staging.join("iTunes Library.itlp");
@@ -770,18 +776,31 @@ impl Device {
         }
         let locations_path = itlp.join("Locations.itdb");
         let locations = std::fs::read(&locations_path).map_err(io(&locations_path))?;
-        let book = hashab::checksum_book(&locations, &guid.0, &random_bytes());
+        let book = match hash72 {
+            Some(secret) => hash72::checksum_book(&locations, secret),
+            None => hashab::checksum_book(&locations, &guid.0, &random_bytes()),
+        };
         write_synced(&itlp.join("Locations.itdb.cbk"), &book)?;
 
         let inflated = self.ipod.tree.write().map_err(|e| err(format!("iTunesCDB: {e}")))?;
         let mut cdb = cdb::compress(&inflated, cdb::LEVEL).map_err(|e| err(format!("iTunesCDB: {e}")))?;
-        if !hashab::sign_database(&mut cdb, &guid.0, &random_bytes()) {
+        let signed = match hash72 {
+            Some(secret) => hash72::sign_database(&mut cdb, secret),
+            None => hashab::sign_database(&mut cdb, &guid.0, &random_bytes()),
+        };
+        if !signed {
             return Err(err("the iTunesCDB is too short to sign"));
         }
         // Read back as the iPod will, before anything on it changes.
         let back = cdb::inflate(&cdb).map_err(|e| err(format!("the new iTunesCDB: {e}")))?;
         db::parse(&back).map_err(|e| err(format!("the new iTunesCDB: {e}")))?;
-        if !hashab::verify_database(&cdb, &guid.0) || !hashab::verify_checksum_book(&book, &locations, &guid.0) {
+        let verified = match hash72 {
+            Some(secret) => {
+                hash72::verify_database(&cdb, secret) && hash72::verify_checksum_book(&book, &locations, secret)
+            }
+            None => hashab::verify_database(&cdb, &guid.0) && hashab::verify_checksum_book(&book, &locations, &guid.0),
+        };
+        if !verified {
             return Err(err("a new signature does not verify"));
         }
         write_synced(&staging.join("iTunesCDB"), &cdb)?;

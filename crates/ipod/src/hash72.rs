@@ -15,10 +15,15 @@
 //!   Music signed on the owner's nano has its own pair, and so does the `HashInfo` libgpod keeps).
 //!   The pair is taken from a database Music signed on that nano ([`Secret::from_database`]) and
 //!   used again to sign others.
+//! - **`Locations.itdb.cbk`** ([`checksum_book`]): as the nano 6G's and 7G's
+//!   ([`crate::hashab::checksum_book`]), but for the signature, this one's: the signature of the
+//!   SHA-1 of the SHA-1s of every 1 KB block of `Locations.itdb`, that SHA-1, then the blocks'.
+//!   Music writes one on the nano 5G too, beside the SQLite library.
 
 use std::ops::Range;
 
 use crate::aes::{Aes128, xor};
+use crate::hashab::block_digests;
 use crate::sha1::sha1;
 
 /// The scheme `mhbd` names at `0x30` for `hash72`; the nano 5G's Music writes [`crate::hash58`]'s
@@ -119,6 +124,21 @@ pub fn verify_database(database: &[u8], secret: &Secret) -> bool {
     digest(database).is_some_and(|d| database[SIGNATURE] == signature(&d, secret))
 }
 
+/// `Locations.itdb.cbk` for `locations`, signed with `secret`.
+pub fn checksum_book(locations: &[u8], secret: &Secret) -> Vec<u8> {
+    let blocks = block_digests(locations);
+    let digest = sha1(&blocks);
+    let mut out = signature(&digest, secret).to_vec();
+    out.extend_from_slice(&digest);
+    out.extend(blocks);
+    out
+}
+
+/// Whether `book` is a `Locations.itdb.cbk` for `locations` signed with `secret`.
+pub fn verify_checksum_book(book: &[u8], locations: &[u8], secret: &Secret) -> bool {
+    book == checksum_book(locations, secret)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -198,5 +218,38 @@ mod tests {
         assert_eq!(Secret::from_database(&broken), None);
         // Too short to sign.
         assert!(!sign_database(&mut [0u8; 0x90], &secret));
+    }
+
+    #[test]
+    fn musics_checksum_book_signature_reads_with_the_same_key() {
+        // The owner's nano's `Locations.itdb.cbk` (2026-12-23): the SHA-1 it signs, and its
+        // signature.
+        let digest: [u8; 20] = bytes("7b75c2b287f2e10327289e1ade18dafc046ac063");
+        let signature: [u8; 46] =
+            bytes("0100bf61959156c9ab23611d6b2af6758324174dc21c5c9e8c83b30fdca347d140ff44faf1f6a0d26447307eb052");
+        let secret = Secret::from_signature(&digest, &signature).expect("Music's signature reads");
+        assert_eq!(super::signature(&digest, &secret), signature);
+    }
+
+    #[test]
+    fn a_checksum_book_is_the_signature_the_digest_and_the_blocks() {
+        let (digest, signature, _) = MUSIC[0];
+        let secret = Secret::from_signature(&bytes(digest), &bytes(signature)).unwrap();
+        let locations: Vec<u8> = (0..2500u32).map(|i| (i * 13) as u8).collect();
+        let book = checksum_book(&locations, &secret);
+        assert_eq!(book.len(), 46 + 20 + 3 * 20);
+        let blocks = &book[66..];
+        assert_eq!(blocks[..20], sha1(&locations[..1024]));
+        assert_eq!(blocks[40..], sha1(&locations[2048..]));
+        let master: [u8; 20] = sha1(blocks);
+        assert_eq!(book[46..66], master);
+        assert_eq!(
+            Secret::from_signature(&master, book[..46].try_into().unwrap()),
+            Some(secret)
+        );
+        assert!(verify_checksum_book(&book, &locations, &secret));
+        let mut changed = locations.clone();
+        changed[2000] ^= 1;
+        assert!(!verify_checksum_book(&book, &changed, &secret));
     }
 }
