@@ -2434,6 +2434,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "jackbird-ipod-send"
+version = "0.1.0"
+dependencies = [
+ "jackbird-ipod",
+ "jackbird-mp4",
+ "jackbird-tags",
+ "png",
+ "zune-jpeg",
+]
+
+[[package]]
 name = "jackbird-ipod-sqlite"
 version = "0.1.0"
 dependencies = [
@@ -2447,11 +2458,10 @@ version = "0.1.0"
 dependencies = [
  "getrandom 0.3.4",
  "jackbird-ipod",
+ "jackbird-ipod-send",
  "jackbird-ipod-sqlite",
- "jackbird-mp4",
  "jackbird-tags",
  "png",
- "zune-jpeg",
 ]
 
 [[package]]
