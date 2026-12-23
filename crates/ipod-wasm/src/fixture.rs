@@ -1,8 +1,8 @@
-//! The iPod the web's tests read (`fixtures/ipod/web/`): three songs and one
-//! cover, made with `jackbird-ipod`'s own writers, so the repository holds no
-//! one's library. The test below checks the files on disk are the ones these
-//! writers make; `JACKBIRD_WRITE_FIXTURES=1 cargo test -p jackbird-ipod-wasm`
-//! writes them again.
+//! The iPods the web's tests read: three songs and one cover, as a nano's (`fixtures/ipod/web/`)
+//! and as an iPod video 5G's (`fixtures/ipod/web-5g/`, for sending: B3 of
+//! `RECORD/2026-12-23.ipod-web-writing.WIP.md`), made with `jackbird-ipod`'s own writers, so the
+//! repository holds no one's library. The test below checks the files on disk are the ones these
+//! writers make; `JACKBIRD_WRITE_FIXTURES=1 cargo test -p jackbird-ipod-wasm` writes them again.
 
 use jackbird_ipod::artwork::{self, ArtworkDb, Thumb};
 use jackbird_ipod::cdb;
@@ -161,7 +161,7 @@ pub fn files() -> Files {
 
 /// The fixture's songs in an iPod video 5G's `iTunesDB`, for sending (B2): no checksum, and its
 /// sections as the owner's classic lays them out (4, 1, 3, 2, 5; the playlists twice, no
-/// artists). Not written to disk.
+/// artists). Written to `fixtures/ipod/web-5g/`, with the nano's covers.
 pub fn video_5g() -> Vec<u8> {
     let songs = songs();
     let master = || {
@@ -201,12 +201,16 @@ pub fn video_5g() -> Vec<u8> {
 
 #[test]
 fn the_files_on_disk_are_the_writers() {
-    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/ipod/web/iPod_Control");
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/ipod");
     let files = files();
+    let video_5g = video_5g();
     let wanted = [
-        ("iTunes/iTunesCDB", &files.cdb),
-        ("Artwork/ArtworkDB", &files.artwork),
-        ("Artwork/F1010_1.ithmb", &files.ithmb),
+        ("web/iPod_Control/iTunes/iTunesCDB", &files.cdb),
+        ("web/iPod_Control/Artwork/ArtworkDB", &files.artwork),
+        ("web/iPod_Control/Artwork/F1010_1.ithmb", &files.ithmb),
+        ("web-5g/iPod_Control/iTunes/iTunesDB", &video_5g),
+        ("web-5g/iPod_Control/Artwork/ArtworkDB", &files.artwork),
+        ("web-5g/iPod_Control/Artwork/F1010_1.ithmb", &files.ithmb),
     ];
     let write = std::env::var_os("JACKBIRD_WRITE_FIXTURES").is_some();
     for (path, bytes) in wanted {
