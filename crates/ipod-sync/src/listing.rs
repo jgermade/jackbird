@@ -89,7 +89,7 @@ pub fn find_in(places: impl IntoIterator<Item = PathBuf>) -> Vec<Found> {
 /// its disk: the desktop app then offers to read it over USB (`ipod_save_sysinfo`). A nano 6G or 7G
 /// needs it for `hashAB` and SQLite; an iPod with `hash58` (the classic, the nano 3G/4G) for its
 /// GUID, when its `SysInfo` names none.
-pub const NO_SYSINFO: &str = "no SysInfoExtended on the iPod yet";
+pub use jackbird_ipod_send::NO_SYSINFO;
 
 /// Whether jackbird can write to the iPod at `root`: a nano 5G, 6G or 7G (an
 /// `iTunesCDB` signed with `hash72` or `hashAB`) whose `SysInfoExtended` is on its disk, or
