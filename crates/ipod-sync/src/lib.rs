@@ -349,12 +349,8 @@ impl Device {
             let itlp = staging.join("iTunes Library.itlp");
             std::fs::create_dir_all(&itlp).map_err(io(&itlp))?;
             let failed = sqlite::write(&itlp, library.rows, &library.commands).map_err(err)?;
-            if let Some(f) = failed.iter().find(|f| !f.is_duplicate_column()) {
-                return Err(err(format!(
-                    "the library's post-process failed at {}: {}",
-                    f.name, f.error
-                )));
-            }
+            let failed: Vec<(String, String)> = failed.into_iter().map(|f| (f.name, f.error)).collect();
+            jackbird_ipod_send::post_process_failure(&failed)?;
             let locations_path = itlp.join("Locations.itdb");
             let locations = std::fs::read(&locations_path).map_err(io(&locations_path))?;
             let book = self.core.checksum_book(&locations, &mut random_u64)?;

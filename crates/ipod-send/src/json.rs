@@ -1,4 +1,4 @@
-//! The little JSON the exports answer with, written by hand: the crate takes no serde.
+//! The little JSON the web's WebAssembly modules answer with (`jackbird-ipod-wasm`, `jackbird-ipod-send-wasm`), written by hand: no serde.
 
 use std::fmt::Write;
 
