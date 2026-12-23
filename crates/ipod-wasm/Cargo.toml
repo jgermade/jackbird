@@ -12,6 +12,12 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 jackbird-ipod = { path = "../ipod", features = ["png"] }
+# Its JSON writer, shared with crates/ipod-send-wasm (only that is linked in).
+jackbird-ipod-send = { path = "../ipod-send" }
+
+[features]
+# The fixture iPod (src/fixture.rs), for crates/ipod-send-wasm's tests.
+fixture = []
 
 # The workspace's lints, but `unsafe_code` is "deny", not "forbid": an export
 # needs `#[unsafe(no_mangle)]`, which that lint counts as unsafe code. Each

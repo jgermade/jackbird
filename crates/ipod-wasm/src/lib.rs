@@ -13,11 +13,14 @@
 //! databases and the covers' slots of the image files.
 //! Pointers leave the module as numbers and never come back as slices, so
 //! there is no unsafe block: the only unsafe code is the exports' attribute.
+//! Sending is another module's (`crates/ipod-send-wasm`), loaded only to send.
 
-pub mod json;
+/// The JSON writer, shared with the sending module.
+pub use jackbird_ipod_send::json;
 
-#[cfg(test)]
-mod fixture;
+/// The iPod the web's tests read; the sending module's tests read it too (feature `fixture`).
+#[cfg(any(test, feature = "fixture"))]
+pub mod fixture;
 
 use std::cell::RefCell;
 

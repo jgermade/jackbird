@@ -1,0 +1,28 @@
+[package]
+name = "jackbird-ipod-send-wasm"
+description = "jackbird-ipod-send for the web app: songs sent to an iPod opened in the browser, as a few plain WebAssembly exports over two buffers, with no bindings dependency; loaded only to send"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jackbird-ipod = { path = "../ipod" }
+jackbird-ipod-send = { path = "../ipod-send" }
+
+[dev-dependencies]
+# The fixture iPod the web's reading module is tested on.
+jackbird-ipod-wasm = { path = "../ipod-wasm", features = ["fixture"] }
+
+# As crates/ipod-wasm: `unsafe_code` is "deny", not "forbid", for the exports' `#[unsafe(no_mangle)]`;
+# the crate has no unsafe block.
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
