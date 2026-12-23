@@ -22,7 +22,7 @@
 use crate::chunk::{self, Body, Chunk};
 use crate::{Error, sysinfo};
 
-/// A size the iPod shows covers at (`SysInfoExtended`'s `AlbumArt2`).
+/// A size the iPod shows covers at (`SysInfoExtended`'s `AlbumArt2`, or the nano 5G's `AlbumArt`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Format {
     /// Its ID, which names its file (`F1010_1.ithmb`).
@@ -53,7 +53,10 @@ impl Format {
 /// The album-art formats a `SysInfoExtended` names, in its order, the ones
 /// "associated" with another format (a variant of the same size) left out.
 pub fn album_art_formats(sysinfo_extended: &str) -> Vec<Format> {
-    let Some(list) = crate::library::element_after_key(sysinfo_extended, "AlbumArt2") else {
+    // The nano 6G and 7G name them `AlbumArt2`; the nano 5G, `AlbumArt` alone.
+    let Some(list) = crate::library::element_after_key(sysinfo_extended, "AlbumArt2")
+        .or_else(|| crate::library::element_after_key(sysinfo_extended, "AlbumArt"))
+    else {
         return Vec::new();
     };
     let mut out = Vec::new();
@@ -716,6 +719,40 @@ mod tests {
         assert_eq!(f[0].slot(), 115_200);
         assert_eq!(f[0].file(), "F1010_1.ithmb");
         assert!(album_art_formats("<plist/>").is_empty());
+    }
+
+    #[test]
+    fn the_nano_5gs_formats_are_its_album_art() {
+        // The owner's nano 5G names no `AlbumArt2`; its `AlbumArt`, as it is but for the keys
+        // jackbird does not read (2026-12-23). Its ArtworkDB holds these four sizes.
+        let format = |id: u32, size: u32, associated: u32| {
+            format!(
+                "<dict><key>FormatId</key><integer>{id}</integer><key>RenderWidth</key><integer>{size}</integer>\
+                 <key>RenderHeight</key><integer>{size}</integer><key>PixelFormat</key><string>4C353635</string>\
+                 <key>AssociatedFormat</key><integer>{associated}</integer></dict>"
+            )
+        };
+        let list: String = [
+            (1056, 128, 0),
+            (1068, 128, 2),
+            (1078, 80, 0),
+            (1073, 240, 0),
+            (1084, 240, 1024),
+            (1074, 50, 0),
+        ]
+        .iter()
+        .map(|&(id, size, associated)| format(id, size, associated))
+        .collect();
+        let extended = format!("<plist><dict><key>AlbumArt</key><array>{list}</array></dict></plist>");
+        let f = album_art_formats(&extended);
+        assert_eq!(
+            f.iter().map(|f| (f.id, f.width)).collect::<Vec<_>>(),
+            [(1056, 128), (1078, 80), (1073, 240), (1074, 50)]
+        );
+        assert_eq!(
+            f.iter().map(|f| f.slot()).collect::<Vec<_>>(),
+            [32_768, 12_800, 115_200, 5_000]
+        );
     }
 
     #[test]
