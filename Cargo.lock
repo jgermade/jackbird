@@ -2445,6 +2445,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "jackbird-ipod-send-wasm"
+version = "0.1.0"
+dependencies = [
+ "jackbird-ipod",
+ "jackbird-ipod-send",
+ "jackbird-ipod-wasm",
+]
+
+[[package]]
 name = "jackbird-ipod-sqlite"
 version = "0.1.0"
 dependencies = [
@@ -2478,6 +2487,7 @@ name = "jackbird-ipod-wasm"
 version = "0.1.0"
 dependencies = [
  "jackbird-ipod",
+ "jackbird-ipod-send",
 ]
 
 [[package]]

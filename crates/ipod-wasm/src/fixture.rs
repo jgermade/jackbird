@@ -4,8 +4,6 @@
 //! writers make; `JACKBIRD_WRITE_FIXTURES=1 cargo test -p jackbird-ipod-wasm`
 //! writes them again.
 
-use std::path::PathBuf;
-
 use jackbird_ipod::artwork::{self, ArtworkDb, Thumb};
 use jackbird_ipod::cdb;
 use jackbird_ipod::chunk::{Body, Chunk};
@@ -161,9 +159,49 @@ pub fn files() -> Files {
     }
 }
 
+/// The fixture's songs in an iPod video 5G's `iTunesDB`, for sending (B2): no checksum, and its
+/// sections as the owner's classic lays them out (4, 1, 3, 2, 5; the playlists twice, no
+/// artists). Not written to disk.
+pub fn video_5g() -> Vec<u8> {
+    let songs = songs();
+    let master = || {
+        let mut items: Vec<Chunk> = vec![mhod_string(1, "Test 5G")];
+        items.extend(songs.iter().map(|s| Chunk {
+            header: header(b"mhip", 0x4c, |h| put(h, 0x18, &s.track_id.to_le_bytes())),
+            body: Body::Raw(Vec::new()),
+        }));
+        Chunk {
+            header: header(b"mhyp", 0x6c, |h| {
+                put(h, 0x0c, &1u32.to_le_bytes());
+                put(h, 0x10, &(songs.len() as u32).to_le_bytes());
+                h[0x14] = 1;
+                put(h, 0x1c, &7u64.to_le_bytes());
+            }),
+            body: Body::Children(items),
+        }
+    };
+    Chunk {
+        header: header(b"mhbd", 0xf4, |h| {
+            put(h, 0x0c, &1u32.to_le_bytes());
+            put(h, 0x10, &0x75u32.to_le_bytes());
+            put(h, 0x14, &5u32.to_le_bytes());
+            put(h, 0x18, &0x1122_3344_5566_7788u64.to_le_bytes());
+        }),
+        body: Body::Children(vec![
+            section(4, b"mhla", vec![]),
+            section(1, b"mhlt", songs.iter().map(Song::mhit).collect()),
+            section(3, b"mhlp", vec![master()]),
+            section(2, b"mhlp", vec![master()]),
+            section(5, b"mhlp", vec![]),
+        ]),
+    }
+    .write()
+    .expect("a small database")
+}
+
 #[test]
 fn the_files_on_disk_are_the_writers() {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/ipod/web/iPod_Control");
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/ipod/web/iPod_Control");
     let files = files();
     let wanted = [
         ("iTunes/iTunesCDB", &files.cdb),
