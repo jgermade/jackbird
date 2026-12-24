@@ -74,6 +74,9 @@ crate::tag_first::tag_first!(MenuFor);
 pub struct MenuFacts {
     /// There is an iPod to send the root's songs to (the desktop app's).
     pub send_to_ipod: bool,
+    /// The root's server has a shared queue the person may add to
+    /// (ROADMAP/2026-12-24/shared-queue.md, Q2).
+    pub shared_queue: bool,
 }
 
 /// An item of a menu.
@@ -136,6 +139,13 @@ pub enum MenuAct {
     },
     /// Songs to take off an iPod (the iPod's dialog).
     RemoveFromIpod {
+        /// Their root.
+        root: String,
+        /// The songs.
+        tracks: Vec<String>,
+    },
+    /// Songs of the family library to add to its shared queue (the service's `queue/add`).
+    SharedQueue {
         /// Their root.
         root: String,
         /// The songs.
@@ -310,8 +320,12 @@ impl Library {
         let mut items = vec![
             item("next", Text::counted("menu.playNext", count)),
             item("queue", Text::counted("menu.addToQueue", count)),
-            self.add_item(count),
         ];
+        // The family's shared queue, where the person may add to it.
+        if facts.shared_queue && root.is_some_and(|root| root.caps.family) {
+            items.push(item("sharedQueue", Text::counted("menu.addToSharedQueue", count)));
+        }
+        items.push(self.add_item(count));
         items.extend(self.collect_item(count));
         items.extend([
             ruled(item("album", Text::new("menu.goToAlbum"))),
@@ -589,6 +603,10 @@ impl Library {
                 tracks: targets,
             }),
             "sendToIpod" => self.act(MenuAct::SendToIpod {
+                root: root.into(),
+                tracks: targets,
+            }),
+            "sharedQueue" => self.act(MenuAct::SharedQueue {
                 root: root.into(),
                 tracks: targets,
             }),

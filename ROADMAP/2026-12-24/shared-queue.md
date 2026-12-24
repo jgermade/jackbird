@@ -6,8 +6,9 @@ first user of a live channel from the service, which suggestions between people 
 is listening to" can use later.
 
 - **The plan and its reasons.** [RECORD/2026-12-24.shared-queue.WIP.md](../../RECORD/2026-12-24.shared-queue.WIP.md).
-- **Status (2026-12-24).** Approved by the owner. Q0 and Q1 done; Q0 still needs trying through each way
-  to the instance (home network, private network, intergate). Next: Q2.
+- **Status (2026-12-24).** Approved by the owner. Q0, Q1 and Q2 done; Q0 still needs trying through each way
+  to the instance (home network, private network, intergate), and Q2 trying in a browser with two
+  people. Next: Q3.
 - **Dates are estimates**, each step shown to the owner before the next.
 
 ```mermaid
@@ -19,7 +20,7 @@ gantt
     Q0 Live events (/api/events)                  :done, q0, 2026-12-24, 1d
     Q1 The queue, its permissions and its clock   :done, q1, 2026-12-24, 1d
   section Page
-    Q2 The list, adding and moving                :q2, after q1, 1d
+    Q2 The list, adding and moving                :done, q2, 2026-12-24, 1d
     Q3 Listening in step, muting                  :q3, after q2, 2d
     Q4 Phones and slow networks                   :q4, after q3, 1d
 ```
