@@ -27,6 +27,7 @@ pub mod access;
 pub mod analyse;
 pub mod auth;
 pub mod config;
+pub mod events;
 pub mod install;
 mod library_api;
 mod machine;
@@ -102,6 +103,8 @@ pub struct Service {
     pub(crate) exporting: std::sync::Mutex<safety_api::JobState>,
     /// The scrub under way, or the last one (F4).
     pub(crate) scrubbing: std::sync::Mutex<safety_api::JobState>,
+    /// What happens on the instance, told as it happens (`GET /api/events`).
+    pub events: events::Events,
 }
 
 impl Service {
@@ -196,6 +199,10 @@ impl Service {
             importing: std::sync::Mutex::new(library_api::ImportState::default()),
             exporting: std::sync::Mutex::new(safety_api::JobState::default()),
             scrubbing: std::sync::Mutex::new(safety_api::JobState::default()),
+            events: events::Events::new({
+                use base64::Engine;
+                base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(people::random::<6>())
+            }),
         })
     }
 
@@ -949,7 +956,8 @@ pub fn router(service: Arc<Service>) -> Router {
         .route("/network", get(home_network))
         .merge(people_api::own())
         .merge(passkeys::own())
-        .merge(library_api::listeners());
+        .merge(library_api::listeners())
+        .merge(events::listeners());
     let editor = Router::new()
         .route("/write", post(write))
         .route("/delete", post(delete))
