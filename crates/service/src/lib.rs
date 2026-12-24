@@ -36,6 +36,8 @@ mod opensubsonic;
 mod passkeys;
 pub mod people;
 mod people_api;
+pub mod queue;
+mod queue_api;
 pub mod safety_api;
 pub mod update;
 
@@ -105,6 +107,8 @@ pub struct Service {
     pub(crate) scrubbing: std::sync::Mutex<safety_api::JobState>,
     /// What happens on the instance, told as it happens (`GET /api/events`).
     pub events: events::Events,
+    /// The shared queue (`GET /api/queue`).
+    pub(crate) queue: queue_api::Shared,
 }
 
 impl Service {
@@ -180,6 +184,7 @@ impl Service {
             base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(&store.secret("instance")[..12])
         };
         let machine = config::machine_networks(&settings.machine);
+        let queue = queue_api::Shared::load(&store);
         Arc::new(Service {
             roots: RwLock::new(open),
             port: settings.port,
@@ -199,6 +204,7 @@ impl Service {
             importing: std::sync::Mutex::new(library_api::ImportState::default()),
             exporting: std::sync::Mutex::new(safety_api::JobState::default()),
             scrubbing: std::sync::Mutex::new(safety_api::JobState::default()),
+            queue,
             events: events::Events::new({
                 use base64::Engine;
                 base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(people::random::<6>())
@@ -945,6 +951,10 @@ fn of(service: &Arc<Service>, role: Role, routes: Router<Arc<Service>>) -> Route
 
 /// The service's routes, each behind the role it needs (S3-D9, 11:57), and the guards.
 pub fn router(service: Arc<Service>) -> Router {
+    // The shared queue's clock, where there is a runtime to run it (always but in some tests).
+    if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+        runtime.spawn(queue_api::clock(Arc::clone(&service)));
+    }
     let listener = Router::new()
         .route("/roots", get(roots))
         .route("/walk", get(walk))
@@ -957,7 +967,8 @@ pub fn router(service: Arc<Service>) -> Router {
         .merge(people_api::own())
         .merge(passkeys::own())
         .merge(library_api::listeners())
-        .merge(events::listeners());
+        .merge(events::listeners())
+        .merge(queue_api::listeners());
     let editor = Router::new()
         .route("/write", post(write))
         .route("/delete", post(delete))

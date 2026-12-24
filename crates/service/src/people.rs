@@ -284,6 +284,10 @@ create table if not exists secrets (
   name text primary key,
   value blob not null
 );
+create table if not exists shared_queue (
+  id integer primary key check (id = 1),
+  state text not null
+);
 ";
 
 fn person_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<Person> {
@@ -353,6 +357,27 @@ impl Store {
 
     fn db(&self) -> std::sync::MutexGuard<'_, Connection> {
         self.db.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// The shared queue, as `queue_api.rs` keeps it (JSON); none when there is none.
+    pub fn queue(&self) -> Option<String> {
+        self.db()
+            .query_row("select state from shared_queue where id = 1", [], |row| row.get(0))
+            .optional()
+            .ok()
+            .flatten()
+    }
+
+    /// Keeps the shared queue, or forgets it (`None`).
+    pub fn put_queue(&self, state: Option<&str>) -> rusqlite::Result<()> {
+        match state {
+            Some(state) => self.db().execute(
+                "insert into shared_queue (id, state) values (1, ?1) on conflict (id) do update set state = excluded.state",
+                [state],
+            ),
+            None => self.db().execute("delete from shared_queue", []),
+        }
+        .map(|_| ())
     }
 
     /// A secret of the instance's own (32 random bytes), made the first time it is asked for.

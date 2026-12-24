@@ -35,7 +35,7 @@ use crate::{Answer, ApiError, Service, blocking};
 
 type Shared = State<Arc<Service>>;
 
-fn library(service: &Service) -> Answer<Arc<Library>> {
+pub(crate) fn library(service: &Service) -> Answer<Arc<Library>> {
     service
         .library
         .clone()
@@ -43,13 +43,13 @@ fn library(service: &Service) -> Answer<Arc<Library>> {
 }
 
 /// How a person sees the library: their own version, unless they chose the family's (F3).
-fn viewer(person: &Person) -> Viewer {
+pub(crate) fn viewer(person: &Person) -> Viewer {
     Viewer::of(person.id, person.settings.mine)
 }
 
 /// The shelf a request is on, as the person asking may see it.
 #[derive(Clone, Copy, Debug)]
-struct Shelf {
+pub(crate) struct Shelf {
     /// Whose it is.
     owner: i64,
     /// Whether it is the asker's own.
@@ -58,7 +58,7 @@ struct Shelf {
 
 impl Shelf {
     /// `asked` (one's own when none), if the person may see it; refused as not found otherwise.
-    fn of(library: &Library, person: &Person, asked: Option<i64>) -> Answer<Shelf> {
+    pub(crate) fn of(library: &Library, person: &Person, asked: Option<i64>) -> Answer<Shelf> {
         let owner = asked.unwrap_or(person.id);
         if !library.may_see(person.id, owner) {
             return Err(ApiError::new(
@@ -85,7 +85,7 @@ impl Shelf {
     }
 
     /// The catalogue's place of the song the person sees at `path` (their names, 2026-12-17).
-    fn song(&self, library: &Library, person: &Person, path: &str) -> String {
+    pub(crate) fn song(&self, library: &Library, person: &Person, path: &str) -> String {
         library.resolve(&self.inner(path), Some(person.id))
     }
 

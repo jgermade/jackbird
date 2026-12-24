@@ -504,6 +504,7 @@ mod machine;
 mod opensubsonic;
 mod passkeys;
 mod people;
+mod queue;
 
 /// F5: in a container, the networks the host reaches it from count as the machine.
 #[tokio::test]

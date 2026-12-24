@@ -111,6 +111,12 @@ impl Events {
         event.n
     }
 
+    /// The events told from now on (tests).
+    #[cfg(test)]
+    pub(crate) fn follow_for_tests(&self) -> broadcast::Receiver<Arc<Event>> {
+        self.sender.subscribe()
+    }
+
     /// The id of event `n`.
     fn id(&self, n: u64) -> String {
         format!("{}-{n}", self.run)
