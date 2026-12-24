@@ -77,6 +77,7 @@ export function followEvents(client: ServiceClient, listener: EventListener): ()
 
   const run = (): void => {
     if (stopped) return;
+    timer = null;
     once()
       .catch(() => undefined)
       .then(() => {
@@ -88,9 +89,23 @@ export function followEvents(client: ServiceClient, listener: EventListener): ()
   };
   run();
 
+  // Waiting to try again when the network comes back, or the page is shown again (a phone that
+  // slept): tried at once, not after the wait, which may have grown to 30 s.
+  const wake = (): void => {
+    if (stopped || !timer || (typeof document !== "undefined" && document.visibilityState === "hidden")) return;
+    clearTimeout(timer);
+    run();
+  };
+  const events: [EventTarget | undefined, string][] = [
+    [typeof window === "undefined" ? undefined : window, "online"],
+    [typeof document === "undefined" ? undefined : document, "visibilitychange"]
+  ];
+  for (const [target, name] of events) target?.addEventListener(name, wake);
+
   return () => {
     stopped = true;
     if (timer) clearTimeout(timer);
     controller?.abort();
+    for (const [target, name] of events) target?.removeEventListener(name, wake);
   };
 }

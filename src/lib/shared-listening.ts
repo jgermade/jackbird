@@ -9,6 +9,7 @@
 import { $reactive, $toRaw } from "jq79";
 import { positionAt, type SharedQueue, type SharedSong } from "../helpers/shared-queue";
 import { songAhead, whenEnded, whenJoining, whenTold, type Step } from "../helpers/shared-listening";
+import { t } from "./i18n";
 import { playback } from "./playback";
 import { togglePlay } from "./player";
 import { onSharedQueue, sharedMediaUrl, sharedQueue } from "./shared-queue";
@@ -25,6 +26,38 @@ export const listening = $reactive({
   volume: 1,
   error: ""
 });
+
+/** How long a device that could not fetch its song waits before trying the queue's again. */
+const RETRY = 5_000;
+let retry: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Silent after a song could not be fetched (a phone between networks, a slow tunnel): tries the
+ * song the queue is at, at its second, every RETRY, rather than waiting for the next song, which
+ * may be minutes away. With the service out of reach the queue it knows has run out, and nothing
+ * is asked.
+ */
+function retryLater(): void {
+  if (retry) clearTimeout(retry);
+  retry = setTimeout(() => {
+    retry = null;
+    if (!listening.on || playing) return;
+    void apply(whenJoining(queueNow(), position()));
+    retryLater();
+  }, RETRY);
+}
+
+/** The song on the lock screen and in the system's controls; pausing there stops listening here. */
+function showSong(song: SharedSong | null): void {
+  const session = typeof navigator === "undefined" ? undefined : navigator.mediaSession;
+  if (!session || typeof MediaMetadata === "undefined") return;
+  try {
+    session.metadata = song ? new MediaMetadata({ title: song.title || song.path.split("/").pop() || "", artist: song.artist, album: t("sharedQueue.title") }) : null;
+    session.setActionHandler("pause", song ? () => leaveShared() : null);
+  } catch {
+    // A browser that does not know the action.
+  }
+}
 
 /** An element and the song it holds. */
 type Held = { element: HTMLAudioElement; song: SharedSong };
@@ -54,7 +87,7 @@ function element(): HTMLAudioElement {
     // until told the next, which comes when the song's time is up or when the service is reached
     // again. Going on through the list would pass every song over while the network is out.
     listening.error = playing.song.title || playing.song.path;
-    void apply({ kind: "silent" });
+    void apply({ kind: "silent" }).then(retryLater);
   });
   made.addEventListener("playing", () => {
     if (playing?.element !== made) return;
@@ -79,11 +112,27 @@ function drop(held: Held | null): void {
   held.element.load();
 }
 
-/** Puts the element at `at` ms, once it knows the song's length if it does not yet. */
+/**
+ * Puts the element at `at` ms, once it knows the song's length if it does not yet: on a slow
+ * network, at the second the song is at when it comes in, not when it was asked for. A song
+ * played from its start starts there.
+ */
 function seek(target: HTMLAudioElement, at: number): void {
   if (at <= 0) return;
-  if (target.readyState >= 1) target.currentTime = at / 1000;
-  else target.addEventListener("loadedmetadata", () => (target.currentTime = at / 1000), { once: true });
+  if (target.readyState >= 1) {
+    target.currentTime = at / 1000;
+    return;
+  }
+  const asked = Date.now();
+  const src = target.src;
+  target.addEventListener(
+    "loadedmetadata",
+    () => {
+      // Another song took the element meanwhile: this point was the other's.
+      if (target.src === src) target.currentTime = (at + Date.now() - asked) / 1000;
+    },
+    { once: true }
+  );
 }
 
 /** Sounds, or not, as the queue says: paused for everyone, or not. */
@@ -156,6 +205,7 @@ async function apply(step: Step): Promise<void> {
   }
   next.song = song;
   playing = next;
+  showSong(song);
   seek(next.element, at);
   sound();
   void fetchAhead();
@@ -182,6 +232,9 @@ export function joinShared(): void {
 
 /** This device stops listening to the shared queue. */
 export function leaveShared(): void {
+  if (retry) clearTimeout(retry);
+  retry = null;
+  showSong(null);
   listening.on = false;
   listening.song = null;
   listening.sounding = false;
@@ -206,4 +259,17 @@ export function setSharedVolume(volume: number): void {
 /** Plays what the browser would not start by itself (it asks for a touch first). */
 export function soundShared(): void {
   sound();
+}
+
+// Back on screen (a phone's browser may have slept, its events late): the queue as it is now.
+// The network back: a device silent for want of its song tries again at once.
+if (typeof window !== "undefined") {
+  window.addEventListener("online", () => {
+    if (listening.on && !playing) void apply(whenJoining(queueNow(), position()));
+  });
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && listening.on) void apply(whenTold(queueNow(), playing?.song.id ?? null, position()));
+  });
 }

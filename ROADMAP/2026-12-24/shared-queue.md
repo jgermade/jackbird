@@ -6,9 +6,11 @@ first user of a live channel from the service, which suggestions between people 
 is listening to" can use later.
 
 - **The plan and its reasons.** [RECORD/2026-12-24.shared-queue.WIP.md](../../RECORD/2026-12-24.shared-queue.WIP.md).
-- **Status (2026-12-24).** Approved by the owner. Q0 to Q3 done; Q0 still needs trying through each way to
-  the instance (home network, private network, intergate), and Q2 and Q3 the owner's try with two
-  people on their own devices. Next: Q4.
+- **Status (2026-12-24).** Approved by the owner. Q0 to Q3 done; Q4's part in the code done (reconnecting
+  and fetching again as soon as the network is back, a late song started at the second it is at,
+  the lock screen), tried in Chrome. Left for the owner: an evening with the family on their own
+  devices, through each way to the instance (home network, private network, intergate); and a
+  decision on the phone app in the background (the shared queue through its native player).
 - **Dates are estimates**, each step shown to the owner before the next.
 
 ```mermaid
