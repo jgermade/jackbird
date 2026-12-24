@@ -158,7 +158,7 @@ fn cost(library: &Library, at: usize, seeds: &[usize], last: &[usize], skipped: 
         .fold((0.0, 0.0), |(sum, weight), (other, w)| {
             (sum + w * library.distance(at, *other), weight + w)
         });
-    let recent = (weight > 0.0).then(|| sum / weight);
+    let recent = (weight > 0.0).then_some(sum / weight);
     let seed = nearest(seeds);
     let mut cost = match (recent, seed) {
         (Some(recent), Some(seed)) => (1.0 - SEED_WEIGHT) * recent + SEED_WEIGHT * seed,

@@ -129,7 +129,7 @@ pub(crate) fn onset_strength(mono: &[f32], rate: f64) -> Option<OnsetStrength> {
     Some(OnsetStrength {
         strength,
         rate: frames_a_second,
-        brightness: (energy > 1e-9).then(|| weighted / energy),
+        brightness: (energy > 1e-9).then_some(weighted / energy),
     })
 }
 
