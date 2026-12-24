@@ -91,12 +91,12 @@ pub fn find_in(places: impl IntoIterator<Item = PathBuf>) -> Vec<Found> {
 /// GUID, when its `SysInfo` names none.
 pub const NO_SYSINFO: &str = "no SysInfoExtended on the iPod yet";
 
-/// Whether jackbird can write to the iPod at `root`: a nano 6G or 7G (an
-/// `iTunesCDB` signed with `hashAB`) whose `SysInfoExtended` is on its disk, or
+/// Whether jackbird can write to the iPod at `root`: a nano 5G, 6G or 7G (an
+/// `iTunesCDB` signed with `hash72` or `hashAB`) whose `SysInfoExtended` is on its disk, or
 /// an iPod with an `iTunesDB` laid out as the 5G's that names no checksum (the
 /// iPod video 5G) or `hash58` verified for its GUID (the classic, the nano 3G/4G).
 pub fn writable(root: &Path) -> Result<(), String> {
-    let only = "jackbird writes only to an iPod nano 6G or 7G, an iPod video 5G, or an iPod classic or nano 3G/4G";
+    let only = "jackbird writes only to an iPod nano 5G, 6G or 7G, an iPod video 5G, or an iPod classic or nano 3G/4G";
     let Ok(raw) = std::fs::read(itunes(root).join("iTunesCDB")) else {
         let raw = std::fs::read(itunes(root).join("iTunesDB")).map_err(|_| only.to_string())?;
         let database = db::parse(&raw).map_err(|e| e.to_string())?;
@@ -109,8 +109,11 @@ pub fn writable(root: &Path) -> Result<(), String> {
     };
     let data = cdb::inflate(&raw).map_err(|e| e.to_string())?;
     let database = db::parse(&data).map_err(|e| e.to_string())?;
-    if Checksum::from_scheme(database.checksum_scheme) != Some(Checksum::HashAb) {
-        return Err("jackbird writes only to an iPod nano 6G or 7G (hashAB)".into());
+    // The nano 5G's Music names hash58 in the header, and signs with hash72.
+    if Checksum::from_scheme(database.checksum_scheme) != Some(Checksum::HashAb)
+        && jackbird_ipod::hash72::Secret::from_database(&raw).is_none()
+    {
+        return Err("jackbird writes only to an iPod nano 5G (hash72), 6G or 7G (hashAB)".into());
     }
     let extended = root.join("iPod_Control").join("Device").join("SysInfoExtended");
     let text = std::fs::read_to_string(&extended).map_err(|_| NO_SYSINFO.to_string())?;

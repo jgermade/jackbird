@@ -142,7 +142,7 @@ pub fn verify_database(database: &[u8], guid: &[u8; 8]) -> bool {
 }
 
 /// The SHA-1s of every 1 KB block of `Locations.itdb`, one after another.
-fn block_digests(locations: &[u8]) -> Vec<u8> {
+pub(crate) fn block_digests(locations: &[u8]) -> Vec<u8> {
     locations.chunks(1024).flat_map(sha1).collect()
 }
 
