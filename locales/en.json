@@ -1179,5 +1179,13 @@
   "sharedQueue.stale": "The queue changed meanwhile: look at it and try again.",
   "sharedQueue.notAllowed": "The queue's creator does not let you do that.",
   "sharedQueue.added.one": "Added to the shared queue",
-  "sharedQueue.added.other": "{count} songs added to the shared queue"
+  "sharedQueue.added.other": "{count} songs added to the shared queue",
+  "sharedQueue.listen": "Listen here",
+  "sharedQueue.leave": "Stop listening",
+  "sharedQueue.mute": "Mute",
+  "sharedQueue.volume": "Volume on this device",
+  "sharedQueue.tapToHear": "The browser asks for a touch: tap to hear it",
+  "sharedQueue.hereNow": "Here it plays: {title}",
+  "sharedQueue.waiting": "Waiting for the next song…",
+  "sharedQueue.passedOver": "Could not play {title} here: it goes on with the next song"
 }

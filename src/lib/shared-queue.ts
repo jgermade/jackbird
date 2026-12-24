@@ -29,13 +29,26 @@ export const sharedQueue = $reactive({
 
 let followed: { client: ServiceClient; stop: () => void } | null = null;
 
+let listener: (queue: SharedQueue | null) => void = () => undefined;
+
+/** Who hears each queue told, after it is kept (lib/shared-listening.ts). */
+export function onSharedQueue(listen: (queue: SharedQueue | null) => void): void {
+  listener = listen;
+}
+
+/** The queue as the server told it now. */
+function told(queue: SharedQueue | null): void {
+  sharedQueue.queue = queue;
+  listener(queue);
+}
+
 /** The person looking, by their id on the server; null when not known. */
 export const me = (): number | null => account.me?.id ?? null;
 
 async function read(client: ServiceClient): Promise<void> {
   const answer = await client.json<QueueAnswer>("queue");
   if (followed?.client !== client) return;
-  sharedQueue.queue = answer.queue;
+  told(answer.queue);
 }
 
 /** Follows the shared queue of the server the page works through, if it does; idempotent. */
@@ -45,11 +58,11 @@ export function followSharedQueue(): void {
   followed?.stop();
   followed = null;
   sharedQueue.here = client !== null;
-  sharedQueue.queue = null;
+  told(null);
   if (!client) return;
   const stop = followEvents(client, {
     event(name, data) {
-      if (name === "queue" && followed?.client === client) sharedQueue.queue = (data as QueueAnswer).queue;
+      if (name === "queue" && followed?.client === client) told((data as QueueAnswer).queue);
     },
     reset: () => void read(client).catch(() => undefined),
     connected(offset) {
@@ -78,7 +91,7 @@ async function asked(path: string, body: unknown): Promise<Asked> {
   sharedQueue.busy = true;
   sharedQueue.error = "";
   try {
-    sharedQueue.queue = (await client.json<QueueAnswer>(path, post(body))).queue;
+    told((await client.json<QueueAnswer>(path, post(body))).queue);
     return "done";
   } catch (error) {
     const code = error instanceof TagError ? error.code : "";
@@ -134,4 +147,13 @@ export async function addToShared(rootId: string, trackIds: string[]): Promise<v
   }
   if (added > 0) library.infoMessage = tn("sharedQueue.added", added);
   if (sharedQueue.error) library.errorMessage = sharedQueue.error;
+}
+
+/** Where a song of the queue is heard: whoever's music it is in (crates/service/src/queue_api.rs). */
+export async function sharedMediaUrl(song: SharedSong): Promise<string | null> {
+  const client = followed?.client;
+  if (!client) return null;
+  // An <audio> sends no header: an app's URL carries its media token, the page's own origin its cookie.
+  const grant = client.usesToken ? `&t=${encodeURIComponent(await client.mediaToken())}` : "";
+  return `${client.address}/api/queue/media?item=${song.id}${grant}`;
 }

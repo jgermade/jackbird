@@ -18,6 +18,13 @@ export type EventListener = {
   lost?(): void;
 };
 
+/**
+ * How long a stream may say nothing before it is taken for lost: the service says something every
+ * 15 s (crates/service/src/events.rs KEEP_ALIVE), but a proxy in front may keep the page's end
+ * open after the service behind it went away, and the page would wait for ever.
+ */
+const SILENT_FOR = 40_000;
+
 /** Follows `client`'s events until the function it gives is called. */
 export function followEvents(client: ServiceClient, listener: EventListener): () => void {
   let stopped = false;
@@ -30,13 +37,27 @@ export function followEvents(client: ServiceClient, listener: EventListener): ()
     controller = new AbortController();
     const path = last ? `events?last=${encodeURIComponent(last)}` : "events";
     const response = await client.api(path, { signal: controller.signal, headers: { accept: "text/event-stream" } });
-    const reader = new EventReader();
-    const decoder = new TextDecoder();
     const body = response.body?.getReader();
     if (!body) throw new Error("the server's events have no body");
+    const asked = controller;
+    let heard = Date.now();
+    const watch = setInterval(() => {
+      if (Date.now() - heard > SILENT_FOR) asked.abort();
+    }, SILENT_FOR / 4);
+    try {
+      await listen(body, () => (heard = Date.now()));
+    } finally {
+      clearInterval(watch);
+    }
+  };
+
+  const listen = async (body: ReadableStreamDefaultReader<Uint8Array>, alive: () => void): Promise<void> => {
+    const reader = new EventReader();
+    const decoder = new TextDecoder();
     for (;;) {
       const { done, value } = await body.read();
       if (done) return;
+      alive();
       for (const event of reader.read(decoder.decode(value, { stream: true }))) {
         if (event.id) last = event.id;
         let data: unknown = null;

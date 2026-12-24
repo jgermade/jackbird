@@ -357,7 +357,13 @@ impl Queue {
 
     /// Where the song playing is at `now`, in milliseconds.
     pub fn position_at(&self, now: u64) -> u64 {
-        self.paused.unwrap_or(now).saturating_sub(self.started)
+        let Some(first) = self.songs.first() else {
+            return 0;
+        };
+        self.paused
+            .unwrap_or(now)
+            .saturating_sub(self.started)
+            .min(first.length_ms)
     }
 }
 
@@ -579,5 +585,15 @@ mod tests {
         // Removing the song playing: the next starts now.
         queue.remove(ids[0], ANA, v + 2, 5_000).unwrap();
         assert_eq!((queue.songs[0].id, queue.started), (ids[1], 5_000));
+    }
+
+    #[test]
+    fn the_position_is_within_the_song_playing_and_none_without_one() {
+        let mut queue = made(&[]);
+        assert_eq!(queue.position_at(1_000_000), 0);
+        queue.songs.push(item(ANA, 10_000));
+        queue.started = 1_000;
+        assert_eq!(queue.position_at(4_000), 3_000);
+        assert_eq!(queue.position_at(99_000), 10_000);
     }
 }

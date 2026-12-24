@@ -1179,5 +1179,13 @@
   "sharedQueue.stale": "La cola ha cambiado mientras tanto: revísala y vuelve a intentarlo.",
   "sharedQueue.notAllowed": "Quien creó la cola no permite hacer eso.",
   "sharedQueue.added.one": "Añadida a la cola común",
-  "sharedQueue.added.other": "{count} canciones añadidas a la cola común"
+  "sharedQueue.added.other": "{count} canciones añadidas a la cola común",
+  "sharedQueue.listen": "Escuchar aquí",
+  "sharedQueue.leave": "Dejar de escuchar",
+  "sharedQueue.mute": "Silenciar",
+  "sharedQueue.volume": "Volumen en este aparato",
+  "sharedQueue.tapToHear": "El navegador pide un toque: pulsa para oírla",
+  "sharedQueue.hereNow": "Aquí suena: {title}",
+  "sharedQueue.waiting": "Esperando a la siguiente canción…",
+  "sharedQueue.passedOver": "No se pudo reproducir {title} aquí: seguirá con la siguiente"
 }

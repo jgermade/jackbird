@@ -4,7 +4,7 @@
   // where it is, then those to come, each with who added it. The keys one may not use are not shown
   // (helpers/shared-queue.ts); the server refuses them anyway. With none yet, it is made here, with
   // what others may do and the limit of songs in a row; its creator changes those later, empties it
-  // or deletes it. A view over lib/shared-queue.ts; listening to it in step is Q3's.
+  // or deletes it. A view over lib/shared-queue.ts; listening to it here, in step, is lib/shared-listening.ts' (Q3).
 
   const Key = await import("../../theme/default/components/key.html")
   const Select = await import("../../theme/default/components/select.html")
@@ -13,6 +13,7 @@
   const { me, sharedQueue, followSharedQueue, makeSharedQueue, settleSharedQueue, removeShared, moveShared, skipShared, pauseShared, clearShared, deleteShared } = await import("../lib/shared-queue")
   const { DEFAULT_IN_A_ROW, DEFAULT_PERMISSIONS, isCreator, may, mayTouch, moveDownAfter, moveUpAfter, positionAt } = await import("../helpers/shared-queue")
   const { formatDuration } = await import("../helpers/format")
+  const { listening, joinShared, leaveShared, muteShared, setSharedVolume, soundShared } = await import("../lib/shared-listening")
 
   followSharedQueue()
 
@@ -83,6 +84,16 @@
         <span class="bar" :style="`width: ${playing.lengthMs ? (100 * at) / playing.lengthMs : 0}%`"></span>
       </div>
       <p class="times"><span>{{ formatDuration(at) }}</span><span>{{ formatDuration(playing.lengthMs) }}</span></p>
+      <div class="listen">
+        <Key :if="!listening.on" size="sm" variant="primary" @click="joinShared()">{{ t("sharedQueue.listen") }}</Key>
+        <Key :if="listening.on" size="sm" @click="leaveShared()">{{ t("sharedQueue.leave") }}</Key>
+        <Key :if="listening.on" size="sm" led :pressed="listening.muted" @click="muteShared(!listening.muted)">{{ t("sharedQueue.mute") }}</Key>
+        <input :if="listening.on" class="volume" type="range" min="0" max="1" step="0.05" :value="String(listening.volume)" :aria-label="t('sharedQueue.volume')" @input="setSharedVolume(Number($event.target.value))" />
+      </div>
+      <p :if="listening.on && !queue.paused && listening.song && !listening.sounding" class="hint"><button type="button" class="link" @click="soundShared()">{{ t("sharedQueue.tapToHear") }}</button></p>
+      <p :if="listening.on && listening.song && listening.song.id !== playing.id" class="hint">{{ t("sharedQueue.hereNow", { title: listening.song.title || listening.song.path }) }}</p>
+      <p :if="listening.on && !listening.song" class="hint">{{ t("sharedQueue.waiting") }}</p>
+      <p :if="listening.on && listening.error" class="hint">{{ t("sharedQueue.passedOver", { title: listening.error }) }}</p>
       <div class="keys">
         <Key :if="may(queue, queue.permissions.pause, id)" size="sm" :disabled="sharedQueue.busy" @click="pauseShared(!queue.paused)">{{ queue.paused ? t("sharedQueue.resume") : t("sharedQueue.pause") }}</Key>
         <Key :if="may(queue, queue.permissions.skip, id)" size="sm" :disabled="sharedQueue.busy" @click="skipShared()">{{ t("sharedQueue.skip") }}</Key>
@@ -156,6 +167,9 @@
   .bar { display: block; height: 100%; background: var(--mm-accent); }
   .times { display: flex; justify-content: space-between; color: var(--mm-fg-subtle); font-family: var(--mm-font-mono); font-size: var(--mm-text-xs); }
   .keys { display: flex; flex-wrap: wrap; gap: var(--mm-space-2); }
+  .listen { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mm-space-2); margin-top: var(--mm-space-2); }
+  .volume { flex: 1 1 6rem; min-width: 6rem; accent-color: var(--mm-accent); }
+  .link { padding: 0; border: 0; background: none; color: var(--mm-accent); font: inherit; text-decoration: underline; cursor: pointer; }
   .coming-title { margin: 0; }
   .coming { display: grid; margin: 0; padding: 0; list-style: none; }
   .song { display: flex; align-items: center; gap: var(--mm-space-2); padding: var(--mm-space-2) 0; border-top: var(--mm-border-width) solid var(--mm-border); }
