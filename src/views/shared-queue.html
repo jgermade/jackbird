@@ -1,0 +1,180 @@
+<script :setup lang="ts">
+  // The family's shared queue (Q2 of ROADMAP/2026-12-24/shared-queue.md), shown in the queue's
+  // panel beside one's own (views/queue-side.html, views/queue-panel.html): the song playing, with
+  // where it is, then those to come, each with who added it. The keys one may not use are not shown
+  // (helpers/shared-queue.ts); the server refuses them anyway. With none yet, it is made here, with
+  // what others may do and the limit of songs in a row; its creator changes those later, empties it
+  // or deletes it. A view over lib/shared-queue.ts; listening to it here, in step, is lib/shared-listening.ts' (Q3).
+
+  const Key = await import("../../theme/default/components/key.html")
+  const Select = await import("../../theme/default/components/select.html")
+
+  const { t } = await import("../lib/i18n")
+  const { me, sharedQueue, followSharedQueue, makeSharedQueue, settleSharedQueue, removeShared, moveShared, skipShared, pauseShared, clearShared, deleteShared } = await import("../lib/shared-queue")
+  const { DEFAULT_IN_A_ROW, DEFAULT_PERMISSIONS, isCreator, may, mayTouch, moveDownAfter, moveUpAfter, positionAt } = await import("../helpers/shared-queue")
+  const { formatDuration } = await import("../helpers/format")
+  const { listening, joinShared, leaveShared, muteShared, setSharedVolume, soundShared } = await import("../lib/shared-listening")
+
+  followSharedQueue()
+
+  // Where the song playing is, once a second.
+  let now = Date.now()
+  const timer = window.setInterval(() => (now = Date.now()), 1000)
+  $destroyed(() => window.clearInterval(timer))
+
+  const PERMISSIONS = ["add", "own", "others", "skip", "pause"] as const
+  type Permission = (typeof PERMISSIONS)[number]
+  const WHO = ["anyone", "creator", "nobody"] as const
+  const whoOptions = () => WHO.map((value) => ({ value, label: t(`sharedQueue.who.${value}`) }))
+  const LIMITS = [0, 1, 2, 3, 4, 5, 10]
+  const limitOptions = () => LIMITS.map((n) => ({ value: String(n), label: n === 0 ? t("sharedQueue.noLimit") : String(n) }))
+
+  // The settings being chosen: for a queue to make, or its creator's to change.
+  let editing = false
+  let draft = { ...DEFAULT_PERMISSIONS }
+  let limit = String(DEFAULT_IN_A_ROW)
+  const choose = (which: Permission, value: string) => (draft = { ...draft, [which]: value as (typeof WHO)[number] })
+  const openSettings = () => {
+    const queue = sharedQueue.queue
+    if (!queue) return
+    draft = { ...queue.permissions }
+    limit = String(queue.inARow ?? 0)
+    editing = true
+  }
+  const make = () => void makeSharedQueue(draft, Number(limit))
+  const save = async () => {
+    if (await settleSharedQueue(draft, Number(limit))) editing = false
+  }
+
+  $: queue = sharedQueue.queue
+  $: id = me()
+  $: playing = queue?.songs[0] ?? null
+  $: coming = queue?.songs.slice(1) ?? []
+  $: at = queue ? positionAt(queue, sharedQueue.offset, now) : 0
+  const byLine = (name: string | null) => t("sharedQueue.by", { name: name ?? t("sharedQueue.someone") })
+</script>
+
+<section class="shared-queue" :aria-label="t('sharedQueue.title')">
+  <p :if="sharedQueue.error" class="failure" role="alert">{{ sharedQueue.error }}</p>
+
+  <div :if="!queue" class="none">
+    <p>{{ t("sharedQueue.none") }}</p>
+    <p class="hint">{{ t("sharedQueue.noneHint") }}</p>
+    <dl class="settings">
+      <div :each="which in PERMISSIONS" :key="which" class="row">
+        <dt>{{ t(`sharedQueue.may.${which}`) }}</dt>
+        <dd><Select :label="t(`sharedQueue.may.${which}`)" :model="draft[which]" :options="whoOptions()" @change="choose(which, $event.detail)" /></dd>
+      </div>
+      <div class="row">
+        <dt>{{ t("sharedQueue.inARow") }}</dt>
+        <dd><Select :label="t('sharedQueue.inARow')" :model="limit" :options="limitOptions()" @change="limit = $event.detail" /></dd>
+      </div>
+    </dl>
+    <Key variant="primary" :disabled="sharedQueue.busy" @click="make()">{{ t("sharedQueue.make") }}</Key>
+  </div>
+
+  <div :else class="queue">
+    <p class="mm-legend made">{{ t("sharedQueue.madeBy", { name: queue.creatorName ?? t("sharedQueue.someone") }) }}</p>
+
+    <div :if="playing" class="playing">
+      <span class="mm-legend">{{ queue.paused ? t("sharedQueue.paused") : t("sharedQueue.playing") }}</span>
+      <p class="song-title">{{ playing.title || playing.path }}</p>
+      <p class="song-sub">{{ playing.artist }}<span :if="playing.artist"> · </span>{{ byLine(playing.byName) }}</p>
+      <div class="progress" role="progressbar" :aria-label="t('sharedQueue.position')" aria-valuemin="0" :aria-valuemax="String(playing.lengthMs)" :aria-valuenow="String(at)">
+        <span class="bar" :style="`width: ${playing.lengthMs ? (100 * at) / playing.lengthMs : 0}%`"></span>
+      </div>
+      <p class="times"><span>{{ formatDuration(at) }}</span><span>{{ formatDuration(playing.lengthMs) }}</span></p>
+      <div class="listen">
+        <Key :if="!listening.on" size="sm" variant="primary" @click="joinShared()">{{ t("sharedQueue.listen") }}</Key>
+        <Key :if="listening.on" size="sm" @click="leaveShared()">{{ t("sharedQueue.leave") }}</Key>
+        <Key :if="listening.on" size="sm" led :pressed="listening.muted" @click="muteShared(!listening.muted)">{{ t("sharedQueue.mute") }}</Key>
+        <input :if="listening.on" class="volume" type="range" min="0" max="1" step="0.05" :value="String(listening.volume)" :aria-label="t('sharedQueue.volume')" @input="setSharedVolume(Number($event.target.value))" />
+      </div>
+      <p :if="listening.on && !queue.paused && listening.song && !listening.sounding" class="hint"><button type="button" class="link" @click="soundShared()">{{ t("sharedQueue.tapToHear") }}</button></p>
+      <p :if="listening.on && listening.song && listening.song.id !== playing.id" class="hint">{{ t("sharedQueue.hereNow", { title: listening.song.title || listening.song.path }) }}</p>
+      <p :if="listening.on && !listening.song" class="hint">{{ t("sharedQueue.waiting") }}</p>
+      <p :if="listening.on && listening.error" class="hint">{{ t("sharedQueue.passedOver", { title: listening.error }) }}</p>
+      <div class="keys">
+        <Key :if="may(queue, queue.permissions.pause, id)" size="sm" :disabled="sharedQueue.busy" @click="pauseShared(!queue.paused)">{{ queue.paused ? t("sharedQueue.resume") : t("sharedQueue.pause") }}</Key>
+        <Key :if="may(queue, queue.permissions.skip, id)" size="sm" :disabled="sharedQueue.busy" @click="skipShared()">{{ t("sharedQueue.skip") }}</Key>
+        <Key :if="mayTouch(queue, playing, id)" size="sm" variant="ghost" :disabled="sharedQueue.busy" @click="removeShared(playing)">{{ t("sharedQueue.remove") }}</Key>
+      </div>
+    </div>
+    <p :else class="hint">{{ t("sharedQueue.empty") }}</p>
+
+    <h3 :if="coming.length" class="mm-legend coming-title">{{ t("sharedQueue.coming") }}</h3>
+    <ol :if="coming.length" class="coming">
+      <li :each="song in coming" :key="song.id" class="song">
+        <div class="words">
+          <p class="song-title">{{ song.title || song.path }}</p>
+          <p class="song-sub">{{ song.artist }}<span :if="song.artist"> · </span>{{ byLine(song.byName) }}</p>
+        </div>
+        <span :if="mayTouch(queue, song, id)" class="row-keys">
+          <Key size="sm" variant="ghost" square :label="t('sharedQueue.moveUp')" :title="t('sharedQueue.moveUp')" :disabled="sharedQueue.busy || moveUpAfter(queue, song) === undefined" @click="moveShared(song, moveUpAfter(queue, song) ?? null)">
+            <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4" /></svg>
+          </Key>
+          <Key size="sm" variant="ghost" square :label="t('sharedQueue.moveDown')" :title="t('sharedQueue.moveDown')" :disabled="sharedQueue.busy || moveDownAfter(queue, song) === undefined" @click="moveShared(song, moveDownAfter(queue, song) ?? null)">
+            <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M4 9l4 4 4-4" /></svg>
+          </Key>
+          <Key size="sm" variant="ghost" square :label="t('sharedQueue.remove')" :title="t('sharedQueue.remove')" :disabled="sharedQueue.busy" @click="removeShared(song)">
+            <svg class="icon" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+          </Key>
+        </span>
+      </li>
+    </ol>
+
+    <div :if="isCreator(queue, id)" class="creator">
+      <Key :if="!editing" size="sm" variant="ghost" @click="openSettings()">{{ t("sharedQueue.settings") }}</Key>
+      <div :else class="editing">
+        <dl class="settings">
+          <div :each="which in PERMISSIONS" :key="which" class="row">
+            <dt>{{ t(`sharedQueue.may.${which}`) }}</dt>
+            <dd><Select :label="t(`sharedQueue.may.${which}`)" :model="draft[which]" :options="whoOptions()" @change="choose(which, $event.detail)" /></dd>
+          </div>
+          <div class="row">
+            <dt>{{ t("sharedQueue.inARow") }}</dt>
+            <dd><Select :label="t('sharedQueue.inARow')" :model="limit" :options="limitOptions()" @change="limit = $event.detail" /></dd>
+          </div>
+        </dl>
+        <div class="keys">
+          <Key size="sm" variant="primary" :disabled="sharedQueue.busy" @click="save()">{{ t("sharedQueue.save") }}</Key>
+          <Key size="sm" variant="ghost" @click="editing = false">{{ t("sharedQueue.cancel") }}</Key>
+        </div>
+        <div class="keys">
+          <Key size="sm" variant="danger" :disabled="sharedQueue.busy || queue.songs.length === 0" @click="clearShared()">{{ t("sharedQueue.clear") }}</Key>
+          <Key size="sm" variant="danger" :disabled="sharedQueue.busy" @click="deleteShared()">{{ t("sharedQueue.delete") }}</Key>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style scoped>
+  .shared-queue { display: grid; gap: var(--mm-space-3); padding: var(--mm-space-4); }
+  .shared-queue p { margin: 0; }
+  .hint { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
+  .failure { padding: var(--mm-space-2) var(--mm-space-3); border-left: 3px solid var(--mm-bad-led); border-radius: var(--mm-radius-key); background: var(--mm-bad-soft); color: var(--mm-bad); font-size: var(--mm-text-sm); }
+  .none, .queue, .editing { display: grid; gap: var(--mm-space-3); }
+  .settings { display: grid; gap: var(--mm-space-2); margin: 0; }
+  .row { display: grid; grid-template-columns: minmax(0, 1fr) 9rem; align-items: center; gap: var(--mm-space-3); }
+  .row dt { font-size: var(--mm-text-sm); }
+  .row dd { margin: 0; }
+  .made { color: var(--mm-fg-muted); }
+  .playing { display: grid; gap: var(--mm-space-1); padding: var(--mm-space-3); border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-key); background: var(--mm-surface); }
+  .song-title { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .song-sub { overflow: hidden; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); text-overflow: ellipsis; white-space: nowrap; }
+  .progress { height: 4px; margin-top: var(--mm-space-1); overflow: hidden; border-radius: 2px; background: var(--mm-border); }
+  .bar { display: block; height: 100%; background: var(--mm-accent); }
+  .times { display: flex; justify-content: space-between; color: var(--mm-fg-subtle); font-family: var(--mm-font-mono); font-size: var(--mm-text-xs); }
+  .keys { display: flex; flex-wrap: wrap; gap: var(--mm-space-2); }
+  .listen { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mm-space-2); margin-top: var(--mm-space-2); }
+  .volume { flex: 1 1 6rem; min-width: 6rem; accent-color: var(--mm-accent); }
+  .link { padding: 0; border: 0; background: none; color: var(--mm-accent); font: inherit; text-decoration: underline; cursor: pointer; }
+  .coming-title { margin: 0; }
+  .coming { display: grid; margin: 0; padding: 0; list-style: none; }
+  .song { display: flex; align-items: center; gap: var(--mm-space-2); padding: var(--mm-space-2) 0; border-top: var(--mm-border-width) solid var(--mm-border); }
+  .words { display: grid; flex: 1 1 auto; min-width: 0; }
+  .row-keys { display: flex; flex: none; gap: var(--mm-space-1); }
+  .icon { width: .875rem; height: .875rem; }
+  .creator { padding-top: var(--mm-space-3); border-top: var(--mm-border-width) solid var(--mm-border); }
+</style>

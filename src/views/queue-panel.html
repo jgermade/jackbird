@@ -13,11 +13,23 @@
 
   const Key = await import("../../theme/default/components/key.html")
   const QueueList = await import("./queue-list.html")
+  const SharedQueue = await import("./shared-queue.html")
+  const Tabs = await import("../../theme/default/components/tabs.html")
 
   const { t } = await import("../lib/i18n")
   const { queueEntries, queueEyebrow, queueTitle } = await import("../lib/player")
   const { openPlaylistDialog } = await import("../lib/playlists")
   const { ui } = await import("../lib/ui")
+  const { followSharedQueue, sharedQueue } = await import("../lib/shared-queue")
+
+  // One's own queue, or the family's shared one, where the page works through a server
+  // (ROADMAP/2026-12-24/shared-queue.md, Q2).
+  followSharedQueue()
+  const tabs = () => [
+    { id: "mine", label: t("sharedQueue.tabMine") },
+    { id: "shared", label: t("sharedQueue.tabShared") }
+  ]
+  $: shared = sharedQueue.here && sharedQueue.tab === "shared"
 
   // Dragging the panel down by its head. The state lives in this closure, not in the store: a
   // top-level `let` would be a reactive field written on every move.
@@ -141,16 +153,17 @@
   <header class="head" @pointerdown="drag.down($event)" @pointermove="drag.move($event)" @pointerup="drag.up($event)" @pointercancel="drag.up($event)">
     <span class="grab" aria-hidden="true"></span>
     <div class="heading">
-      <span class="mm-legend">{{ queueEyebrow() }}</span>
-      <h2 class="title">{{ queueTitle() }}</h2>
+      <span class="mm-legend">{{ shared ? (sharedQueue.queue?.creatorName ?? '') : queueEyebrow() }}</span>
+      <h2 class="title">{{ shared ? t('sharedQueue.title') : queueTitle() }}</h2>
     </div>
     <span class="keys">
-      <Key square size="sm" variant="ghost" :label="t('queue.saveAsPlaylist')" :title="t('queue.saveAsPlaylist')" :disabled="queueEntries.value.data.length === 0" @click="openPlaylistDialog({ mode: 'queue' })">
+      <Key :if="!shared" square size="sm" variant="ghost" :label="t('queue.saveAsPlaylist')" :title="t('queue.saveAsPlaylist')" :disabled="queueEntries.value.data.length === 0" @click="openPlaylistDialog({ mode: 'queue' })">
         <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 4h8M2 7.5h8M2 11h5M12 9.5v5M9.5 12h5" /></svg>
       </Key>
     </span>
   </header>
-  <div class="body"><QueueList /></div>
+  <div :if="sharedQueue.here" class="tabs"><Tabs plain :label="t('sharedQueue.title')" :items="tabs()" :model="sharedQueue.tab" @change="sharedQueue.tab = $event.detail" /></div>
+  <div class="body"><SharedQueue :if="shared" /><QueueList :else /></div>
 </section>
 
 <style scoped>
@@ -165,6 +178,7 @@
   }
   /* Pulled up from the deck's footer (views/workspace.html): out of sight below until the finger moves it. */
   .queue-panel.lifting { transform: translateY(100%); }
+  .tabs { flex: none; padding: var(--mm-space-2) var(--mm-space-3) 0; border-bottom: var(--mm-border-width) solid var(--mm-border); }
   /* The head is where the panel is dragged down from: its handle says so (as a sheet's, theme/default/components/modal.html). */
   .head {
     position: relative;
