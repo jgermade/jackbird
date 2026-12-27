@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Builds the web app's WebAssembly modules: the tag engine (crates/tags-wasm) into
-// src/lib/tags/engine.wasm, and the iPod's databases (crates/ipod-wasm) into
-// src/lib/ipod-db/ipod.wasm. The web app loads each lazily, and the tests run the fixtures
+// src/lib/tags/engine.wasm, the iPod's databases (crates/ipod-wasm) into
+// src/lib/ipod-db/ipod.wasm, and sending to an iPod (crates/ipod-send-wasm) into
+// src/lib/ipod-db/send.wasm. The web app loads each lazily, and the tests run the fixtures
 // against them. Run before `dev`, `test` and `build` (package.json); a module newer than every
 // file it is built from is not built again. Needs Rust stable with the wasm32-unknown-unknown
 // target (`rustup target add wasm32-unknown-unknown`). See
@@ -23,6 +24,9 @@ const force = process.argv.includes("--force");
 const modules = [
   { crate: "jackbird-tags-wasm", file: "jackbird_tags_wasm.wasm", profile: "wasm", output: "src/lib/tags/engine.wasm" },
   { crate: "jackbird-ipod-wasm", file: "jackbird_ipod_wasm.wasm", profile: "wasm-speed", output: "src/lib/ipod-db/ipod.wasm" },
+  // Sending to an iPod (RECORD/2026-12-23.ipod-web-writing.WIP.md, B2): loaded only to send; for
+  // speed, as the reading module (it decodes and scales covers, and compresses the database).
+  { crate: "jackbird-ipod-send-wasm", file: "jackbird_ipod_send_wasm.wasm", profile: "wasm-speed", output: "src/lib/ipod-db/send.wasm" },
   // The UI engine (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P0): built for size, as the tag engine.
   { crate: "jackbird-ui-engine-wasm", file: "jackbird_ui_engine_wasm.wasm", profile: "wasm", output: "src/lib/ui-engine/engine.wasm" }
 ];

@@ -8,6 +8,8 @@
 //!   compresses;
 //! - [`db`]: the tracks and playlists of an `iTunesDB`;
 //! - [`chunk`]: an `iTunesDB` as a tree of chunks, written back byte for byte;
+//! - [`hash58`]: the signature the classic and the nano 3G and 4G check on their `iTunesDB`;
+//! - [`hash72`]: the signature the nano 5G checks on its `iTunesCDB`;
 //! - [`hashab`]: the signature the nano 6G and 7G check on their databases;
 //! - [`library`]: the SQLite library of the nano 6G and 7G, as data: its
 //!   schema, its post-process and its rows;
@@ -30,6 +32,7 @@ pub mod collate;
 pub mod db;
 pub mod device;
 pub mod hash58;
+pub mod hash72;
 pub mod hashab;
 pub mod itunesdb;
 pub mod library;
@@ -37,6 +40,7 @@ pub mod remove;
 pub mod song;
 pub mod sysinfo;
 
+mod aes;
 mod bytes;
 mod sha1 {
     //! SHA-1, as one call.

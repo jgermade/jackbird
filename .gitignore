@@ -13,6 +13,8 @@ dist/
 src/lib/tags/engine.wasm
 # The iPod's WebAssembly module, built by scripts/build-wasm.mjs.
 src/lib/ipod-db/ipod.wasm
+# The module that sends to an iPod, built by scripts/build-wasm.mjs.
+src/lib/ipod-db/send.wasm
 # The UI engine's WebAssembly module, built by scripts/build-wasm.mjs.
 src/lib/ui-engine/engine.wasm
 

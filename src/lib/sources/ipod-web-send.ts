@@ -1,0 +1,286 @@
+// Sending to an iPod from a browser (RECORD/2026-12-23.ipod-web-writing.WIP.md, B3): the drive
+// picked with `readwrite`, what to write decided by the send module (lib/ipod-db/send.ts, the same
+// core as the desktop app's `ipod-sync`), then written as the desktop's `Device::commit` writes it:
+// the old databases kept in `iPod_Control/iTunes/.jackbird-backups/<when>/`, the songs copied into
+// `Music/Fnn/`, the covers appended, the `ArtworkDB` then the database written last. A failure
+// undoes what was written. Two differences, for what File System Access can do: a database is
+// replaced by writing it whole (Chrome writes a swap file and moves it in on `close`), its old
+// bytes, as read, written to the backups first; and a song taken off is deleted once the databases
+// no longer list it, rather than moved aside first.
+//
+// The iPods with an `iTunesDB` only, for now: the nanos' library (SQLite) comes with B4.
+
+import { IPOD_ARTWORK } from "../../helpers/ipod.ts";
+import { stampOf, type Added, type IpodSend, type Staged } from "../ipod-db/send.ts";
+import type { SendDrive } from "../ipod-db/wire.ts";
+
+const CONTROL = "iPod_Control";
+const ITUNES = `${CONTROL}/iTunes`;
+const MUSIC = `${CONTROL}/Music`;
+const BACKUPS = `${ITUNES}/.jackbird-backups`;
+
+/** An entry of a folder on the drive. */
+export type DriveEntry = { name: string; folder: boolean; size: number };
+
+/** A drive the page can write, by paths under its root with `/`. */
+export type WritableDrive = {
+  readonly name: string;
+  /** A file; null when there is none. */
+  file(path: string): Promise<Blob | null>;
+  /** A folder's entries; none when it is not there. */
+  entries(path: string): Promise<DriveEntry[]>;
+  /** Makes a folder, and those above it; false when it was there already. */
+  makeFolder(path: string): Promise<boolean>;
+  /** Writes a whole file, made or replaced, its folders made. */
+  write(path: string, data: Blob | Uint8Array): Promise<void>;
+  /** Appends to a file, made when it is not there. */
+  append(path: string, bytes: Uint8Array): Promise<void>;
+  /** Cuts a file back to `size` bytes. */
+  truncate(path: string, size: number): Promise<void>;
+  /** Removes a file, or an empty folder; nothing when it is not there. */
+  remove(path: string): Promise<void>;
+};
+
+const split = (path: string): { parent: string; name: string } => {
+  const at = path.lastIndexOf("/");
+  return { parent: path.slice(0, Math.max(at, 0)), name: path.slice(at + 1) };
+};
+
+type Iterable = { entries(): AsyncIterable<[string, FileSystemHandle]> };
+
+/** A drive through a folder's handle granted `readwrite` (Chrome, Edge). */
+export function handleWritableDrive(root: FileSystemDirectoryHandle): WritableDrive {
+  const folder = async (path: string, create: boolean): Promise<FileSystemDirectoryHandle | null> => {
+    let at = root;
+    for (const part of path.split("/").filter(Boolean)) {
+      try {
+        at = await at.getDirectoryHandle(part, { create });
+      } catch (error) {
+        if (!create && error instanceof DOMException && (error.name === "NotFoundError" || error.name === "TypeMismatchError")) return null;
+        throw error;
+      }
+    }
+    return at;
+  };
+  const fileHandle = async (path: string, create: boolean): Promise<FileSystemFileHandle | null> => {
+    const { parent, name } = split(path);
+    const dir = await folder(parent, create);
+    if (!dir) return null;
+    try {
+      return await dir.getFileHandle(name, { create });
+    } catch (error) {
+      if (!create && error instanceof DOMException && (error.name === "NotFoundError" || error.name === "TypeMismatchError")) return null;
+      throw error;
+    }
+  };
+  /** Writes through a writable stream, given up (the file left as it was) on a failure. */
+  const writing = async (path: string, keep: boolean, run: (stream: FileSystemWritableFileStream) => Promise<void>): Promise<void> => {
+    const handle = (await fileHandle(path, true))!;
+    const stream = await handle.createWritable({ keepExistingData: keep });
+    try {
+      await run(stream);
+    } catch (error) {
+      await stream.abort().catch(() => undefined);
+      throw error;
+    }
+    await stream.close();
+  };
+  return {
+    name: root.name,
+    file: async (path) => (await fileHandle(path, false))?.getFile() ?? null,
+    async entries(path) {
+      const dir = await folder(path, false);
+      if (!dir) return [];
+      const all: DriveEntry[] = [];
+      for await (const [name, handle] of (dir as unknown as Iterable).entries()) {
+        const size = handle.kind === "file" ? (await (handle as FileSystemFileHandle).getFile()).size : 0;
+        all.push({ name, folder: handle.kind === "directory", size });
+      }
+      return all;
+    },
+    async makeFolder(path) {
+      const there = (await folder(path, false)) !== null;
+      if (!there) await folder(path, true);
+      return !there;
+    },
+    write: (path, data) =>
+      writing(path, false, async (stream) => {
+        // A song streams in from its file; a database is written at once.
+        if (data instanceof Uint8Array) await stream.write(data as Uint8Array<ArrayBuffer>);
+        else for await (const chunk of data.stream() as unknown as AsyncIterable<Uint8Array<ArrayBuffer>>) await stream.write(chunk);
+      }),
+    append: (path, bytes) =>
+      writing(path, true, async (stream) => {
+        const size = (await (await fileHandle(path, false))!.getFile()).size;
+        await stream.write({ type: "write", position: size, data: bytes as Uint8Array<ArrayBuffer> });
+      }),
+    truncate: (path, size) => writing(path, true, (stream) => stream.truncate(size)),
+    async remove(path) {
+      const { parent, name } = split(path);
+      const dir = await folder(parent, false);
+      await dir?.removeEntry(name).catch((error: unknown) => {
+        if (!(error instanceof DOMException && error.name === "NotFoundError")) throw error;
+      });
+    }
+  };
+}
+
+const bytesOf = async (blob: Blob | null): Promise<Uint8Array | null> => (blob ? new Uint8Array(await blob.arrayBuffer()) : null);
+const textOf = async (blob: Blob | null): Promise<string | null> => (blob ? blob.text() : null);
+
+/** What the send module reads of a drive, as the desktop's `ipod_sync::open` reads it. */
+export async function readSendDrive(drive: WritableDrive): Promise<SendDrive> {
+  const [sysinfo, extended, cdb, db, artwork, images, folders] = await Promise.all([
+    drive.file(`${CONTROL}/Device/SysInfo`).then(textOf),
+    drive.file(`${CONTROL}/Device/SysInfoExtended`).then(textOf),
+    drive.file(`${ITUNES}/iTunesCDB`).then(bytesOf),
+    drive.file(`${ITUNES}/iTunesDB`).then(bytesOf),
+    drive.file(`${IPOD_ARTWORK}/ArtworkDB`).then(bytesOf),
+    drive.entries(IPOD_ARTWORK),
+    drive.entries(MUSIC)
+  ]);
+  const music = await Promise.all(
+    folders.filter((entry) => entry.folder).map(async (entry): Promise<[string, string[]]> => [entry.name, (await drive.entries(`${MUSIC}/${entry.name}`)).map((file) => file.name)])
+  );
+  return {
+    sysinfo,
+    extended,
+    cdb,
+    db,
+    artwork,
+    images: images.filter((entry) => !entry.folder).map((entry) => [entry.name, entry.size]),
+    music
+  };
+}
+
+/** A new folder of its own for one write's backups, named by the second it starts: `stamp`, else `stamp-2`, `stamp-3`… */
+export async function claimBackups(drive: WritableDrive, stamp: number): Promise<string> {
+  await drive.makeFolder(BACKUPS);
+  for (let n = 1; n <= 100; n++) {
+    const path = `${BACKUPS}/${n === 1 ? stamp : `${stamp}-${n}`}`;
+    if (await drive.makeFolder(path)) return path;
+  }
+  throw new Error(`${BACKUPS}: no free name for this second's backups`);
+}
+
+/** Where a live file's old bytes are kept among a write's backups: as the desktop app keeps them. */
+export const backupOf = (backups: string, live: string): string =>
+  `${backups}/${live.startsWith(`${ITUNES}/`) ? live.slice(ITUNES.length + 1) : live.startsWith(`${CONTROL}/`) ? live.slice(CONTROL.length + 1) : live}`;
+
+/** The AppleDouble file macOS may leave beside a file it was given on a FAT32 drive (`._name`). */
+export const appleDoubleOf = (path: string): string => {
+  const { parent, name } = split(path);
+  return parent ? `${parent}/._${name}` : `._${name}`;
+};
+
+/** A song to send: its file, and its name for one with no title. */
+export type SongFile = { file: Blob; name: string; lastModified: number };
+
+/** A song sent: its name, where it went under `Music/`, and whether its cover went with it. */
+export type WebSent = { name: string; to: string; cover: boolean; added: Added };
+
+/** Writes what `staged` says, in the desktop's order, undoing it all on a failure. Gives the backups' folder. */
+export async function writeStaged(drive: WritableDrive, read: SendDrive, staged: Staged, songs: readonly SongFile[], now: number): Promise<string> {
+  if (staged.library) throw new Error("this iPod's library cannot be written from the web yet");
+  // What is replaced, in this order: the ArtworkDB, then the iTunesDB; each with its old bytes.
+  const targets: { live: string; bytes: Uint8Array; old: Uint8Array | null }[] = [];
+  if (staged.artwork) targets.push({ live: `${IPOD_ARTWORK}/ArtworkDB`, bytes: staged.artwork, old: read.artwork });
+  const database = staged.database.name === "iTunesCDB" ? read.cdb : read.db;
+  targets.push({ live: `${ITUNES}/${staged.database.name}`, bytes: staged.database.bytes, old: database });
+
+  const backups = await claimBackups(drive, Math.floor(now / 1000));
+  const copied: string[] = [];
+  const grown: { file: string; was: number | null }[] = [];
+  const swapped: { live: string; old: Uint8Array | null }[] = [];
+  const sizes = new Map(read.images);
+  const there = new Set(read.music.flatMap(([folder, files]) => files.map((file) => `${folder}/${file}`.toLowerCase())));
+  try {
+    for (const { file, place } of staged.copies) {
+      const song = songs[file];
+      if (!song) throw new Error(`no song ${file} to copy to ${place}`);
+      if (there.has(place.toLowerCase())) throw new Error(`${MUSIC}/${place} is already there`);
+      copied.push(`${MUSIC}/${place}`);
+      await drive.write(`${MUSIC}/${place}`, song.file);
+    }
+    // The covers' pixels, appended to their files (cut back on a failure).
+    for (const { file, bytes } of staged.appends) {
+      const path = `${IPOD_ARTWORK}/${file}`;
+      if (!grown.some((one) => one.file === path)) grown.push({ file: path, was: sizes.get(file) ?? null });
+      await drive.append(path, bytes);
+    }
+    for (const target of targets) {
+      if (target.old) await drive.write(backupOf(backups, target.live), target.old);
+      swapped.push(target);
+      await drive.write(target.live, target.bytes);
+    }
+  } catch (error) {
+    for (const { live, old } of swapped.reverse()) {
+      await (old ? drive.write(live, old) : drive.remove(live)).catch(() => undefined);
+      // Put back, its copy among the backups is not needed.
+      if (old) await drive.remove(backupOf(backups, live)).catch(() => undefined);
+    }
+    for (const { file, was } of grown.reverse()) await (was === null ? drive.remove(file) : drive.truncate(file, was)).catch(() => undefined);
+    for (const path of copied) await drive.remove(path).catch(() => undefined);
+    await removeFolderIfEmpty(drive, backups);
+    throw error;
+  }
+  // The songs taken off, now that the databases no longer list them; one left behind is only space.
+  for (const place of staged.removals) await drive.remove(`${MUSIC}/${place}`).catch(() => undefined);
+  // On a FAT32 drive, the AppleDouble files macOS may have left beside what this write made.
+  const written = [...copied, ...grown.map((one) => one.file), ...targets.map((one) => one.live), ...targets.filter((one) => one.old).map((one) => backupOf(backups, one.live))];
+  for (const path of [...written, IPOD_ARTWORK, backups, BACKUPS]) await drive.remove(appleDoubleOf(path)).catch(() => undefined);
+  return backups;
+}
+
+/** Removes a folder and the folders under it that are empty; one holding a file is kept. */
+async function removeFolderIfEmpty(drive: WritableDrive, path: string): Promise<void> {
+  const entries = await drive.entries(path).catch(() => []);
+  for (const entry of entries) if (entry.folder) await removeFolderIfEmpty(drive, `${path}/${entry.name}`);
+  if ((await drive.entries(path).catch(() => [])).length === 0) await drive.remove(path).catch(() => undefined);
+}
+
+/** A song's file name without its extension. */
+const stemOf = (name: string): string | null => {
+  const base = name.slice(name.lastIndexOf("/") + 1);
+  const dot = base.lastIndexOf(".");
+  return (dot > 0 ? base.slice(0, dot) : base) || null;
+};
+
+/**
+ * Sends songs to the iPod on `drive` with the send module: read, checked, planned, then written
+ * (`writeStaged`). Any song that cannot be added stops the send before anything is written, as in
+ * the desktop app.
+ */
+export async function sendToWebIpod(
+  drive: WritableDrive,
+  send: IpodSend,
+  songs: readonly SongFile[],
+  options: { playlist?: string | null; now?: number; random?: (bytes: Uint8Array) => Uint8Array } = {}
+): Promise<{ sent: WebSent[]; backups: string }> {
+  const now = options.now ?? Date.now();
+  const random = options.random ?? ((bytes) => crypto.getRandomValues(bytes));
+  const read = await readSendDrive(drive);
+  const writable = send.writable(read);
+  if (!writable.writable) throw new Error(writable.reason);
+  if (read.cdb) throw new Error("sending to this iPod from the web is not ready yet: its library comes next");
+  try {
+    send.open(read, [], random(new Uint8Array(4096)));
+    const sent: WebSent[] = [];
+    for (const [index, song] of songs.entries()) {
+      const added = send.add({
+        file: index,
+        bytes: new Uint8Array(await song.file.arrayBuffer()),
+        stem: stemOf(song.name),
+        modified: stampOf(song.lastModified),
+        now: stampOf(now),
+        playlist: options.playlist ?? null
+      });
+      sent.push({ name: song.name, to: added.path, cover: added.artwork !== null, added });
+    }
+    const staged = send.stage();
+    const backups = await writeStaged(drive, read, staged, songs, now);
+    return { sent, backups };
+  } finally {
+    if (!send.broken) send.close();
+  }
+}

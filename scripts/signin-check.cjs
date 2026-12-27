@@ -108,7 +108,11 @@ async function openPreferences(page, section = "Account") {
 
 // The folder's songs in Details: Files (Albums by artist, the first view, shows its artists as a grid
 // since 2026-12-17), then a song of it.
+//
+// The folder's tab first, open and current: until then the key on the screen may be My music's (the
+// family library's tab, there before it), and Files chosen in that one is not chosen in the folder.
 async function songsShown(page, title = "Before") {
+  await page.getByRole("tab", { name: /^Music\b/, selected: true }).first().waitFor({ timeout: 30000 });
   const files = page.getByRole("button", { name: "Files", exact: true }).first();
   await files.waitFor({ timeout: 30000 });
   await files.click();

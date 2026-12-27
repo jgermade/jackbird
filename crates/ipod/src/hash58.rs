@@ -31,7 +31,7 @@ pub const FIXED: [u8; 18] = [
 ];
 
 /// A product in AES's field, GF(2⁸) modulo x⁸ + x⁴ + x³ + x + 1.
-const fn multiply(mut a: u8, mut b: u8) -> u8 {
+pub(crate) const fn multiply(mut a: u8, mut b: u8) -> u8 {
     let mut product = 0u8;
     while b != 0 {
         if b & 1 != 0 {

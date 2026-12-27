@@ -1,0 +1,22 @@
+[package]
+name = "jackbird-ipod-send"
+description = "jackbird's sending to an iPod, with no I/O: songs read from their bytes, an iPod's databases opened from theirs, songs added and taken off in memory, and the new databases made and signed; shared by the desktop app (jackbird-ipod-sync) and the web (jackbird-ipod-wasm)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+jackbird-ipod = { path = "../ipod", features = ["png"] }
+jackbird-tags = { path = "../tags" }
+# An AAC song's sound track: its length, rates and trim (RECORD/2026-11-28.aac-m4a.WIP.md, S).
+jackbird-mp4 = { path = "../mp4" }
+# The covers in MP3s' tags, decoded to scale them for the iPod (artwork, A3,
+# approved by the owner on 2026-11-15): png is the version Cargo.lock already
+# holds through Tauri; zune-jpeg is pure Rust and builds for WebAssembly.
+png = "=0.18.1"
+zune-jpeg = { version = "=0.5.15", default-features = false, features = ["std"] }
+
+[lints]
+workspace = true

@@ -1,10 +1,8 @@
-//! The iPod the web's tests read (`fixtures/ipod/web/`): three songs and one
-//! cover, made with `jackbird-ipod`'s own writers, so the repository holds no
-//! one's library. The test below checks the files on disk are the ones these
-//! writers make; `JACKBIRD_WRITE_FIXTURES=1 cargo test -p jackbird-ipod-wasm`
-//! writes them again.
-
-use std::path::PathBuf;
+//! The iPods the web's tests read: three songs and one cover, as a nano's (`fixtures/ipod/web/`)
+//! and as an iPod video 5G's (`fixtures/ipod/web-5g/`, for sending: B3 of
+//! `RECORD/2026-12-23.ipod-web-writing.WIP.md`), made with `jackbird-ipod`'s own writers, so the
+//! repository holds no one's library. The test below checks the files on disk are the ones these
+//! writers make; `JACKBIRD_WRITE_FIXTURES=1 cargo test -p jackbird-ipod-wasm` writes them again.
 
 use jackbird_ipod::artwork::{self, ArtworkDb, Thumb};
 use jackbird_ipod::cdb;
@@ -161,14 +159,58 @@ pub fn files() -> Files {
     }
 }
 
+/// The fixture's songs in an iPod video 5G's `iTunesDB`, for sending (B2): no checksum, and its
+/// sections as the owner's classic lays them out (4, 1, 3, 2, 5; the playlists twice, no
+/// artists). Written to `fixtures/ipod/web-5g/`, with the nano's covers.
+pub fn video_5g() -> Vec<u8> {
+    let songs = songs();
+    let master = || {
+        let mut items: Vec<Chunk> = vec![mhod_string(1, "Test 5G")];
+        items.extend(songs.iter().map(|s| Chunk {
+            header: header(b"mhip", 0x4c, |h| put(h, 0x18, &s.track_id.to_le_bytes())),
+            body: Body::Raw(Vec::new()),
+        }));
+        Chunk {
+            header: header(b"mhyp", 0x6c, |h| {
+                put(h, 0x0c, &1u32.to_le_bytes());
+                put(h, 0x10, &(songs.len() as u32).to_le_bytes());
+                h[0x14] = 1;
+                put(h, 0x1c, &7u64.to_le_bytes());
+            }),
+            body: Body::Children(items),
+        }
+    };
+    Chunk {
+        header: header(b"mhbd", 0xf4, |h| {
+            put(h, 0x0c, &1u32.to_le_bytes());
+            put(h, 0x10, &0x75u32.to_le_bytes());
+            put(h, 0x14, &5u32.to_le_bytes());
+            put(h, 0x18, &0x1122_3344_5566_7788u64.to_le_bytes());
+        }),
+        body: Body::Children(vec![
+            section(4, b"mhla", vec![]),
+            section(1, b"mhlt", songs.iter().map(Song::mhit).collect()),
+            section(3, b"mhlp", vec![master()]),
+            section(2, b"mhlp", vec![master()]),
+            section(5, b"mhlp", vec![]),
+        ]),
+    }
+    .write()
+    .expect("a small database")
+}
+
 #[test]
 fn the_files_on_disk_are_the_writers() {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/ipod/web/iPod_Control");
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/ipod");
     let files = files();
+    let video_5g = video_5g();
     let wanted = [
-        ("iTunes/iTunesCDB", &files.cdb),
-        ("Artwork/ArtworkDB", &files.artwork),
-        ("Artwork/F1010_1.ithmb", &files.ithmb),
+        ("web/iPod_Control/iTunes/iTunesCDB", &files.cdb),
+        ("web/iPod_Control/Artwork/ArtworkDB", &files.artwork),
+        ("web/iPod_Control/Artwork/F1010_1.ithmb", &files.ithmb),
+        ("web-5g/iPod_Control/iTunes/iTunesDB", &video_5g),
+        ("web-5g/iPod_Control/Artwork/ArtworkDB", &files.artwork),
+        ("web-5g/iPod_Control/Artwork/F1010_1.ithmb", &files.ithmb),
     ];
     let write = std::env::var_os("JACKBIRD_WRITE_FIXTURES").is_some();
     for (path, bytes) in wanted {

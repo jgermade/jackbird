@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use jackbird_ipod::device::{Checksum, Generation, GuidSource, find_guid};
-use jackbird_ipod::{cdb, chunk, db, hash58, hashab, sysinfo};
+use jackbird_ipod::{cdb, chunk, db, hash58, hash72, hashab, sysinfo};
 use jackbird_ipod_usb::{UsbIpod, list_apple_devices, read_sysinfo_extended};
 
 struct Args {
@@ -242,6 +242,20 @@ fn run(args: &Args) -> Result<(), String> {
                     "NOT valid"
                 }
             ),
+        }
+    }
+    // hash72 needs no GUID: Music's signature on the file gives the secret that signs again.
+    if scheme == Some(Checksum::Hash72) || generation.is_some_and(|g| g.checksum() == Checksum::Hash72) {
+        match hash72::Secret::from_database(&raw) {
+            Some(secret) => println!(
+                "hash72: the database's signature reads; signed again with its secret, it is {}",
+                if hash72::verify_database(&raw, &secret) {
+                    "the same"
+                } else {
+                    "NOT the same"
+                }
+            ),
+            None => println!("hash72: the database carries no hash72 signature of its bytes"),
         }
     }
     // Whether jackbird's writer of an `iTunesDB` (the 5G's) knows its layout.
