@@ -4327,8 +4327,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           tracks: dco_decode_list_String(raw[2]),
         );
       case 5:
-        return MenuAct_ArtistPicture(artist: dco_decode_String(raw[1]));
+        return MenuAct_SharedQueue(
+          root: dco_decode_String(raw[1]),
+          tracks: dco_decode_list_String(raw[2]),
+        );
       case 6:
+        return MenuAct_ArtistPicture(artist: dco_decode_String(raw[1]));
+      case 7:
         return MenuAct_Adopt(
           root: dco_decode_String(raw[1]),
           tracks: dco_decode_list_String(raw[2]),
@@ -4342,9 +4347,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MenuFacts dco_decode_menu_facts(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 1)
-      throw Exception('unexpected arr length: expect 1 but see ${arr.length}');
-    return MenuFacts(sendToIpod: dco_decode_bool(arr[0]));
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return MenuFacts(
+      sendToIpod: dco_decode_bool(arr[0]),
+      sharedQueue: dco_decode_bool(arr[1]),
+    );
   }
 
   @protected
@@ -9135,9 +9143,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_tracks = sse_decode_list_String(deserializer);
         return MenuAct_RemoveFromIpod(root: var_root, tracks: var_tracks);
       case 5:
+        var var_root = sse_decode_String(deserializer);
+        var var_tracks = sse_decode_list_String(deserializer);
+        return MenuAct_SharedQueue(root: var_root, tracks: var_tracks);
+      case 6:
         var var_artist = sse_decode_String(deserializer);
         return MenuAct_ArtistPicture(artist: var_artist);
-      case 6:
+      case 7:
         var var_root = sse_decode_String(deserializer);
         var var_tracks = sse_decode_list_String(deserializer);
         return MenuAct_Adopt(root: var_root, tracks: var_tracks);
@@ -9150,7 +9162,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MenuFacts sse_decode_menu_facts(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_sendToIpod = sse_decode_bool(deserializer);
-    return MenuFacts(sendToIpod: var_sendToIpod);
+    var var_sharedQueue = sse_decode_bool(deserializer);
+    return MenuFacts(sendToIpod: var_sendToIpod, sharedQueue: var_sharedQueue);
   }
 
   @protected
@@ -14323,11 +14336,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_i_32(4, serializer);
         sse_encode_String(root, serializer);
         sse_encode_list_String(tracks, serializer);
-      case MenuAct_ArtistPicture(artist: final artist):
+      case MenuAct_SharedQueue(root: final root, tracks: final tracks):
         sse_encode_i_32(5, serializer);
+        sse_encode_String(root, serializer);
+        sse_encode_list_String(tracks, serializer);
+      case MenuAct_ArtistPicture(artist: final artist):
+        sse_encode_i_32(6, serializer);
         sse_encode_String(artist, serializer);
       case MenuAct_Adopt(root: final root, tracks: final tracks):
-        sse_encode_i_32(6, serializer);
+        sse_encode_i_32(7, serializer);
         sse_encode_String(root, serializer);
         sse_encode_list_String(tracks, serializer);
     }
@@ -14337,6 +14354,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_menu_facts(MenuFacts self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_bool(self.sendToIpod, serializer);
+    sse_encode_bool(self.sharedQueue, serializer);
   }
 
   @protected

@@ -124,6 +124,9 @@ class _DialogHostState extends State<DialogHost> {
         case MenuAct_Adopt():
           // Done by the native side (rust/src/api/library.rs, `adopt`): the service asked, a word said.
           break;
+        case MenuAct_SharedQueue():
+          // Not offered here (`openMenu` gives `sharedQueue: false`).
+          break;
         case MenuAct_ArtistPicture(:final artist):
           editArtistPicture(context, model, artist).then((kept) {
             if (!kept && mounted) {
