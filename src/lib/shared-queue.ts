@@ -6,7 +6,7 @@
 // for as long as the page speaks to that server.
 
 import { $reactive, $toRaw } from "jq79";
-import type { QueueAnswer, QueuePermissions, SharedQueue, SharedSong } from "../helpers/shared-queue";
+import { DEFAULT_IN_A_ROW, DEFAULT_PERMISSIONS, type QueueAnswer, type QueuePermissions, type SharedQueue, type SharedSong } from "../helpers/shared-queue";
 import { account } from "./account";
 import { t, tn } from "./i18n";
 import { library } from "./library";
@@ -21,8 +21,12 @@ export const sharedQueue = $reactive({
   queue: null as SharedQueue | null,
   /** How far this machine's clock is behind the server's, in milliseconds. */
   offset: 0,
-  /** Which queue the queue's panel shows. */
+  /** Which queue the queue's panel shows: chosen in its menu (lib/queue-menu.ts). */
   tab: "mine" as "mine" | "shared",
+  /** Its dialog (views/shared-queue-dialog.html): making the queue, or its creator's settings. */
+  dialog: null as null | "make" | "settings",
+  /** What the dialog holds: what others may do, and the songs in a row (0: no limit). */
+  draft: { permissions: { ...DEFAULT_PERMISSIONS }, inARow: DEFAULT_IN_A_ROW as number },
   busy: false,
   error: ""
 });
@@ -39,6 +43,8 @@ export function onSharedQueue(listen: (queue: SharedQueue | null) => void): void
 /** The queue as the server told it now. */
 function told(queue: SharedQueue | null): void {
   sharedQueue.queue = queue;
+  // Made meanwhile (here or by another), or deleted: its dialog has nothing left to do.
+  if (sharedQueue.dialog === (queue ? "make" : "settings")) sharedQueue.dialog = null;
   listener(queue);
 }
 
@@ -51,8 +57,23 @@ async function read(client: ServiceClient): Promise<void> {
   told(answer.queue);
 }
 
-/** Follows the shared queue of the server the page works through, if it does; idempotent. */
+let asking = false;
+
+/**
+ * Follows the shared queue of the server the page works through, if it does; idempotent. From the
+ * first call on, whoever signs in or out is followed too: a view drawn before the account is known
+ * (Colibrí's, as the page loads) asks only once.
+ */
 export function followSharedQueue(): void {
+  if (asking) return follow();
+  asking = true;
+  account.$effect(() => {
+    void [account.active, account.me];
+    follow();
+  });
+}
+
+function follow(): void {
   const client = account.active && account.me ? currentServer() : null;
   if (followed && followed.client === client) return;
   followed?.stop();
@@ -113,6 +134,27 @@ export const makeSharedQueue = (permissions: QueuePermissions, inARow: number): 
 /** Its creator changes what others may do, and the limit. */
 export const settleSharedQueue = (permissions: QueuePermissions, inARow: number): Promise<boolean> =>
   ask("queue/settings", { version: version(), permissions, inARow });
+
+/** Opens its dialog: to make the queue, or, with one, for its creator to change its settings. */
+export function openSharedDialog(): void {
+  const queue = sharedQueue.queue;
+  sharedQueue.draft = queue
+    ? { permissions: { ...queue.permissions }, inARow: queue.inARow ?? 0 }
+    : { permissions: { ...DEFAULT_PERMISSIONS }, inARow: DEFAULT_IN_A_ROW };
+  sharedQueue.error = "";
+  sharedQueue.dialog = queue ? "settings" : "make";
+}
+
+export function closeSharedDialog(): void {
+  sharedQueue.dialog = null;
+}
+
+/** The dialog's key: the queue made, or its settings kept; refused, it stays open and says why. */
+export async function submitSharedDialog(): Promise<void> {
+  const { permissions, inARow } = $toRaw(sharedQueue.draft);
+  const done = sharedQueue.dialog === "make" ? await makeSharedQueue(permissions, inARow) : await settleSharedQueue(permissions, inARow);
+  if (done) closeSharedDialog();
+}
 
 export const removeShared = (song: SharedSong): Promise<boolean> => ask("queue/remove", { version: version(), item: song.id });
 

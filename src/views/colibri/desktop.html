@@ -17,7 +17,6 @@
   const Found = await import("./found.html")
   const QueueMenu = await import("./queue-menu.html")
   const SharedQueue = await import("../shared-queue.html")
-  const Segmented = await import("../../../theme/colibri/components/segmented.html")
   const SelectionBar = await import("./selection-bar.html")
   const DropZone = await import("../drop-zone.html")
   const CatalogueList = await import("./catalogue-list.html")
@@ -34,12 +33,8 @@
   const { followSharedQueue, sharedQueue } = await import("../../lib/shared-queue")
 
   // One's own queue, or the family's shared one, where the page works through a server
-  // (ROADMAP/2026-12-24/shared-queue.md, Q2). Songs dropped go to one's own.
+  // (ROADMAP/2026-12-24/shared-queue.md, Q2), chosen in the queue's menu. Songs dropped go to one's own.
   followSharedQueue()
-  const queueTabs = () => [
-    { id: "mine", label: t("sharedQueue.tabMine") },
-    { id: "shared", label: t("sharedQueue.tabShared") }
-  ]
   $: shared = sharedQueue.here && sharedQueue.tab === "shared"
   const { playback } = await import("../../lib/playback")
   const { markInQueue, moveInQueue, next, nowPlaying, playAt, previous, queueEntries, readSpectrum, removeFromQueue, seekTo, shuffleQueue, togglePlay, turnRepeat } = await import("../../lib/player")
@@ -458,14 +453,13 @@
   <aside :if="side !== 'none'" class="panel" :class.dropping="dropping && side === 'queue'" :aria-label="side === 'queue' ? t('queue.title') : t('colibri.song')"
          @dragover="panelOver($event)" @dragleave="dragLeave($event)" @drop="panelDrop($event)">
     <div class="panel-head">
-      <span class="panel-title">{{ side === "queue" ? t("queue.title") : lyricsShown ? t("colibri.lyrics") : t("colibri.song") }}</span>
+      <span class="panel-title">{{ side === "queue" ? t(shared ? "sharedQueue.title" : "queue.title") : lyricsShown ? t("colibri.lyrics") : t("colibri.song") }}</span>
       <IconKey :if="side === 'details' && current" :icon="ICONS.locate" size="sm" :label="t('faceplate.locate')" @click="void locatePlaying()" />
       <IconKey :if="side === 'details'" :icon="ICONS.lyrics" size="sm" :label="t('colibri.lyrics')" :pressed="lyricsShown" @click="lyricsShown = !lyricsShown" />
       <IconKey :if="side === 'queue' && !shared" :icon="ICONS.shuffle" size="sm" :label="t('faceplate.shuffleQueue')" @click="shuffleQueue()" />
-      <QueueMenu :if="side === 'queue' && !shared" />
+      <QueueMenu :if="side === 'queue'" shares />
       <IconKey :icon="ICONS.close" size="sm" :label="t('colibri.closePanel')" @click="side = 'none'" />
     </div>
-    <div :if="side === 'queue' && sharedQueue.here" class="panel-tabs"><Segmented :label="t('sharedQueue.title')" :items="queueTabs()" :model="sharedQueue.tab" @change="sharedQueue.tab = $event.detail" /></div>
     <div class="panel-body">
       <SharedQueue :if="side === 'queue' && shared" />
       <div :elseif="side === 'queue'" class="queue">
@@ -569,7 +563,6 @@
   .results-field { max-width: 32rem; margin: var(--mm-space-2) 0 var(--mm-space-4); }
   .results-title { margin: 0; color: var(--mm-fg); font-size: var(--mm-text-xl); font-weight: var(--mm-weight-bold); }
   .panel { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; border-left: var(--mm-border-width) solid var(--mm-glass-rim); background: var(--mm-surface); }
-  .panel-tabs { padding: 0 var(--mm-space-3) var(--mm-space-2) var(--mm-space-4); }
   .panel-head { display: flex; align-items: center; gap: var(--mm-space-1); padding: var(--mm-space-4) var(--mm-space-3) var(--mm-space-2) var(--mm-space-4); }
   .panel-title { flex: 1; color: var(--mm-fg); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-lg); }
   .panel-body { min-height: 0; padding: 0 var(--mm-space-3) calc(var(--mm-space-4) + var(--bar-h, 0px)) var(--mm-space-4); overflow: auto; overscroll-behavior: contain; }
