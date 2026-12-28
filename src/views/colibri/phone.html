@@ -29,6 +29,8 @@
   const { library } = await import("../../lib/library")
   const { peakMotion } = await import("../../helpers/spectrum")
   const { preferences } = await import("../../lib/preferences")
+  const { preferencesLabel } = await import("../../lib/server-update")
+  const UpdateMark = await import("../update-mark.html")
   const { rowPixels } = await import("../../helpers/density")
   const { openAdding, sourcesHere, adding } = await import("../../lib/adding")
   const { closeSearch, search, setQuery } = await import("../../lib/search")
@@ -229,7 +231,7 @@
   <div :if="!panes" class="head">
     <ScreenHeader :title="t('colibri.place.mine')">
       <IconKey :if="canOpen()" :icon="ICONS.plus" :label="t('picker.addRoot')" @click="openAdding()" />
-      <IconKey :icon="ICONS.settings" :label="t('preferences.title')" @click="ui.preferencesOpen = true" />
+      <UpdateMark><IconKey :icon="ICONS.settings" :label="preferencesLabel()" @click="ui.preferencesOpen = true" /></UpdateMark>
     </ScreenHeader>
   </div>
 

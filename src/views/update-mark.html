@@ -1,0 +1,12 @@
+<script :setup lang="ts">
+  // A dot on the key that opens the preferences, for an owner whose server is behind the latest
+  // release (lib/server-update.ts); the key's own label says it too (`preferencesLabel`).
+  const { serverBehind } = await import("../lib/server-update")
+</script>
+
+<span class="update-mark" :class.on="serverBehind()"><slot /></span>
+
+<style scoped>
+  .update-mark { position: relative; display: inline-grid; }
+  .on::after { content: ""; position: absolute; top: .125rem; right: .125rem; width: .5rem; height: .5rem; border-radius: 50%; background: var(--mm-accent); pointer-events: none; }
+</style>

@@ -26,7 +26,8 @@
   const { loadUsage, usage } = await import("../lib/usage")
   const { machine, watchMachine } = await import("../lib/machine")
   const { hidePeople, loadBackups, loadLog, loadTrash, people, showPeople } = await import("../lib/people")
-  const { leaveServerSheet, serverHost, serverView } = await import("../lib/server-details")
+  const { isDesktop } = await import("../lib/platform")
+  const { leaveServerSheet, onOwnServer, serverHost, serverView } = await import("../lib/server-details")
   const { clampPercent, formatCelsius, formatPercent, machineTone, shownSensors } = await import("../helpers/machine")
   const { formatDriveSize } = await import("../helpers/ipod")
 
@@ -124,6 +125,8 @@
     : serverUpdate.newer ? t("server.newer", { version: serverUpdate.version, latest: serverUpdate.latest })
     : serverUpdate.latest ? t("server.latest", { version: serverUpdate.version })
     : t("server.version", { version: serverUpdate.version })
+  const pageIsServers = !isDesktop && onOwnServer()
+  const reload = () => location.reload()
   // Where it cannot update itself, what to do instead.
   const updateHint = (): string =>
     !serverUpdate.newer || serverUpdate.can === "yes" || !serverUpdate.can ? "" : t(`server.cannot.${serverUpdate.can}` as "server.cannot.container")
@@ -187,6 +190,10 @@
       <p :if="updateHint()" class="hint">{{ updateHint() }}</p>
       <div :if="serverUpdate.newer && serverUpdate.can === 'yes'" class="keys">
         <Key flat size="sm" variant="primary" :disabled="serverUpdate.busy" @click="updateServer()">{{ serverUpdate.busy ? t("server.updating") : t("server.update", { version: serverUpdate.latest }) }}</Key>
+      </div>
+      <!-- The page it served was the old version's. -->
+      <div :if="serverUpdate.done && pageIsServers" class="keys">
+        <Key flat size="sm" variant="primary" @click="reload()">{{ t("server.updateReload") }}</Key>
       </div>
       <p :if="serverUpdate.error" class="failure">{{ serverUpdate.error }}</p>
     </div>
