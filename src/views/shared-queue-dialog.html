@@ -1,0 +1,73 @@
+<script :setup lang="ts">
+  // The family's shared queue made, or its settings changed by its creator, in a dialog of its own
+  // (the owner, 2026-12-28: "el formulario de la cola común, lo pondría en una modal"): what others
+  // may do and the limit of songs in a row; its creator also empties or deletes it here. Opened from
+  // the queue's panel (views/shared-queue.html); its state is lib/shared-queue.ts'.
+
+  const Key = await import("../../theme/default/components/key.html")
+  const Modal = await import("../../theme/default/components/modal.html")
+  const Select = await import("../../theme/default/components/select.html")
+
+  const { t } = await import("../lib/i18n")
+  const { clearShared, closeSharedDialog, deleteShared, sharedQueue, submitSharedDialog } = await import("../lib/shared-queue")
+
+  const PERMISSIONS = ["add", "own", "others", "skip", "pause"] as const
+  type Permission = (typeof PERMISSIONS)[number]
+  const WHO = ["anyone", "creator", "nobody"] as const
+  const whoOptions = () => WHO.map((value) => ({ value, label: t(`sharedQueue.who.${value}`) }))
+  const LIMITS = [0, 1, 2, 3, 4, 5, 10]
+  const limitOptions = () => LIMITS.map((n) => ({ value: String(n), label: n === 0 ? t("sharedQueue.noLimit") : String(n) }))
+  const choose = (which: Permission, value: string) => {
+    sharedQueue.draft.permissions[which] = value as (typeof WHO)[number]
+  }
+  const empty = async () => {
+    if (await clearShared()) closeSharedDialog()
+  }
+
+  // What it says stays while it goes out, once closed.
+  let last: "make" | "settings" = "make"
+  $: if (sharedQueue.dialog) last = sharedQueue.dialog
+  $: making = last === "make"
+</script>
+
+<div class="shared-queue-dialog">
+  <Modal :open="!!sharedQueue.dialog" :eyebrow="making ? '' : t('sharedQueue.title')" :title="making ? t('sharedQueue.make') : t('sharedQueue.rules')" size="sm" :close-label="t('sharedQueue.cancel')" @close="closeSharedDialog()">
+    <div class="form">
+      <p :if="sharedQueue.error" class="failure" role="alert">{{ sharedQueue.error }}</p>
+      <p :if="making" class="hint">{{ t("sharedQueue.rulesHint") }}</p>
+      <dl class="settings">
+        <div :each="which in PERMISSIONS" :key="which" class="row">
+          <dt>{{ t(`sharedQueue.may.${which}`) }}</dt>
+          <dd><Select :label="t(`sharedQueue.may.${which}`)" :model="sharedQueue.draft.permissions[which]" :options="whoOptions()" @change="choose(which, $event.detail)" /></dd>
+        </div>
+        <div class="row">
+          <dt>{{ t("sharedQueue.inARow") }}</dt>
+          <dd><Select :label="t('sharedQueue.inARow')" :model="String(sharedQueue.draft.inARow)" :options="limitOptions()" @change="sharedQueue.draft.inARow = Number($event.detail)" /></dd>
+        </div>
+      </dl>
+      <div :if="!making" class="ending">
+        <Key size="sm" variant="danger" :disabled="sharedQueue.busy || !sharedQueue.queue?.songs.length" @click="empty()">{{ t("sharedQueue.clear") }}</Key>
+        <Key size="sm" variant="danger" :disabled="sharedQueue.busy" @click="deleteShared()">{{ t("sharedQueue.delete") }}</Key>
+      </div>
+    </div>
+    <template :slot.foot>
+      <span class="keys">
+        <Key variant="ghost" @click="closeSharedDialog()">{{ t("sharedQueue.cancel") }}</Key>
+        <Key variant="primary" :disabled="sharedQueue.busy" @click="submitSharedDialog()">{{ making ? t("sharedQueue.makeNow") : t("sharedQueue.save") }}</Key>
+      </span>
+    </template>
+  </Modal>
+</div>
+
+<style scoped>
+  .shared-queue-dialog { display: contents; }
+  .form { display: grid; gap: var(--mm-space-4); }
+  .form p { margin: 0; }
+  .hint { color: var(--mm-fg-muted); }
+  .failure { padding: var(--mm-space-2) var(--mm-space-3); border-left: 3px solid var(--mm-bad-led); border-radius: var(--mm-radius-key); background: var(--mm-bad-soft); color: var(--mm-bad); font-size: var(--mm-text-sm); }
+  .settings { display: grid; gap: var(--mm-space-2); margin: 0; }
+  .row { display: grid; grid-template-columns: minmax(0, 1fr) 9rem; align-items: center; gap: var(--mm-space-3); }
+  .row dd { margin: 0; }
+  .ending { display: flex; flex-wrap: wrap; gap: var(--mm-space-2); padding-top: var(--mm-space-3); border-top: var(--mm-border-width) solid var(--mm-border); }
+  .keys { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--mm-space-2); width: 100%; }
+</style>
