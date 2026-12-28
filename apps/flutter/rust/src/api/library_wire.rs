@@ -1319,6 +1319,9 @@ pub enum _MenuFor {
 pub struct _MenuFacts {
     /// There is an iPod to send the root's songs to (the desktop app's).
     pub send_to_ipod: bool,
+    /// The root's server has a shared queue the person may add to
+    /// (ROADMAP/2026-12-24/shared-queue.md, Q2).
+    pub shared_queue: bool,
 }
 
 /// An item of a menu.
@@ -1371,6 +1374,13 @@ pub enum _MenuAct {
     },
     /// Songs to take off an iPod (the iPod's dialog).
     RemoveFromIpod {
+        /// Their root.
+        root: String,
+        /// The songs.
+        tracks: Vec<String>,
+    },
+    /// Songs of the family library to add to its shared queue (the service's `queue/add`).
+    SharedQueue {
         /// Their root.
         root: String,
         /// The songs.

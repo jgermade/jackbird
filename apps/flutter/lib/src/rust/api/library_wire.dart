@@ -1951,6 +1951,15 @@ sealed class MenuAct with _$MenuAct {
     required List<String> tracks,
   }) = MenuAct_RemoveFromIpod;
 
+  /// Songs of the family library to add to its shared queue (the service's `queue/add`).
+  const factory MenuAct.sharedQueue({
+    /// Their root.
+    required String root,
+
+    /// The songs.
+    required List<String> tracks,
+  }) = MenuAct_SharedQueue;
+
   /// An artist's picture to choose (the picture dialog).
   const factory MenuAct.artistPicture({
     /// The artist.
@@ -1972,17 +1981,22 @@ class MenuFacts {
   /// There is an iPod to send the root's songs to (the desktop app's).
   final bool sendToIpod;
 
-  const MenuFacts({required this.sendToIpod});
+  /// The root's server has a shared queue the person may add to
+  /// (ROADMAP/2026-12-24/shared-queue.md, Q2).
+  final bool sharedQueue;
+
+  const MenuFacts({required this.sendToIpod, required this.sharedQueue});
 
   @override
-  int get hashCode => sendToIpod.hashCode;
+  int get hashCode => sendToIpod.hashCode ^ sharedQueue.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is MenuFacts &&
           runtimeType == other.runtimeType &&
-          sendToIpod == other.sendToIpod;
+          sendToIpod == other.sendToIpod &&
+          sharedQueue == other.sharedQueue;
 }
 
 @freezed

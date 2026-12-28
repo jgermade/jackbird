@@ -676,7 +676,8 @@ class LibraryModel extends ChangeNotifier {
       await send(
         engine.LibraryIntent.openMenu(
           target: target,
-          facts: MenuFacts(sendToIpod: sendToIpod),
+          // The shared queue is the web page's alone yet: never offered here.
+          facts: MenuFacts(sendToIpod: sendToIpod, sharedQueue: false),
         ),
       );
       return await made.future.timeout(const Duration(seconds: 2), onTimeout: () => const []);

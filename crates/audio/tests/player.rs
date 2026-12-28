@@ -505,8 +505,11 @@ impl jackbird_audio::Output for Fragile {
             let mut samples = vec![0i32; 256 * usize::from(format.channels)];
             while running.load(Ordering::SeqCst) {
                 if asking.load(Ordering::SeqCst) {
+                    // Taken and counted under one lock: the song's end is told once its last frames are
+                    // taken, and a test reads the count then.
+                    let mut opens = opens.lock().unwrap();
                     let taken = pipe.pull(&mut samples);
-                    opens.lock().unwrap()[open].1 += taken;
+                    opens[open].1 += taken;
                 }
                 // Forty times a device's pace.
                 std::thread::sleep(Duration::from_secs_f64(256.0 / f64::from(format.rate) / 40.0));

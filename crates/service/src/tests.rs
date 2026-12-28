@@ -498,11 +498,13 @@ async fn the_desktop_apps_page_is_answered_with_cors_for_itself_alone() {
     }
 }
 
+mod events;
 mod library;
 mod machine;
 mod opensubsonic;
 mod passkeys;
 mod people;
+mod queue;
 
 /// F5: in a container, the networks the host reaches it from count as the machine.
 #[tokio::test]

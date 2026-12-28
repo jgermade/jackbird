@@ -1974,6 +1974,10 @@ const _: fn() = || {
             let _: String = root;
             let _: Vec<String> = tracks;
         }
+        crate::api::library_wire::MenuAct::SharedQueue { root, tracks } => {
+            let _: String = root;
+            let _: Vec<String> = tracks;
+        }
         crate::api::library_wire::MenuAct::ArtistPicture { artist } => {
             let _: String = artist;
         }
@@ -1985,6 +1989,7 @@ const _: fn() = || {
     {
         let MenuFacts = None::<crate::api::library_wire::MenuFacts>.unwrap();
         let _: bool = MenuFacts.send_to_ipod;
+        let _: bool = MenuFacts.shared_queue;
     }
     match None::<crate::api::library_wire::MenuFor>.unwrap() {
         crate::api::library_wire::MenuFor::Row { key } => {
@@ -5514,10 +5519,18 @@ impl SseDecode for crate::api::library_wire::MenuAct {
                 };
             }
             5 => {
+                let mut var_root = <String>::sse_decode(deserializer);
+                let mut var_tracks = <Vec<String>>::sse_decode(deserializer);
+                return crate::api::library_wire::MenuAct::SharedQueue {
+                    root: var_root,
+                    tracks: var_tracks,
+                };
+            }
+            6 => {
                 let mut var_artist = <String>::sse_decode(deserializer);
                 return crate::api::library_wire::MenuAct::ArtistPicture { artist: var_artist };
             }
-            6 => {
+            7 => {
                 let mut var_root = <String>::sse_decode(deserializer);
                 let mut var_tracks = <Vec<String>>::sse_decode(deserializer);
                 return crate::api::library_wire::MenuAct::Adopt {
@@ -5536,8 +5549,10 @@ impl SseDecode for crate::api::library_wire::MenuFacts {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_sendToIpod = <bool>::sse_decode(deserializer);
+        let mut var_sharedQueue = <bool>::sse_decode(deserializer);
         return crate::api::library_wire::MenuFacts {
             send_to_ipod: var_sendToIpod,
+            shared_queue: var_sharedQueue,
         };
     }
 }
@@ -10371,11 +10386,17 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::Menu
                 tracks.into_into_dart().into_dart(),
             ]
             .into_dart(),
+            crate::api::library_wire::MenuAct::SharedQueue { root, tracks } => [
+                5.into_dart(),
+                root.into_into_dart().into_dart(),
+                tracks.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
             crate::api::library_wire::MenuAct::ArtistPicture { artist } => {
-                [5.into_dart(), artist.into_into_dart().into_dart()].into_dart()
+                [6.into_dart(), artist.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library_wire::MenuAct::Adopt { root, tracks } => [
-                6.into_dart(),
+                7.into_dart(),
                 root.into_into_dart().into_dart(),
                 tracks.into_into_dart().into_dart(),
             ]
@@ -10397,7 +10418,11 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Menu
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::MenuFacts> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        [self.0.send_to_ipod.into_into_dart().into_dart()].into_dart()
+        [
+            self.0.send_to_ipod.into_into_dart().into_dart(),
+            self.0.shared_queue.into_into_dart().into_dart(),
+        ]
+        .into_dart()
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<crate::api::library_wire::MenuFacts> {}
@@ -14835,12 +14860,17 @@ impl SseEncode for crate::api::library_wire::MenuAct {
                 <String>::sse_encode(root, serializer);
                 <Vec<String>>::sse_encode(tracks, serializer);
             }
-            crate::api::library_wire::MenuAct::ArtistPicture { artist } => {
+            crate::api::library_wire::MenuAct::SharedQueue { root, tracks } => {
                 <i32>::sse_encode(5, serializer);
+                <String>::sse_encode(root, serializer);
+                <Vec<String>>::sse_encode(tracks, serializer);
+            }
+            crate::api::library_wire::MenuAct::ArtistPicture { artist } => {
+                <i32>::sse_encode(6, serializer);
                 <String>::sse_encode(artist, serializer);
             }
             crate::api::library_wire::MenuAct::Adopt { root, tracks } => {
-                <i32>::sse_encode(6, serializer);
+                <i32>::sse_encode(7, serializer);
                 <String>::sse_encode(root, serializer);
                 <Vec<String>>::sse_encode(tracks, serializer);
             }
@@ -14855,6 +14885,7 @@ impl SseEncode for crate::api::library_wire::MenuFacts {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <bool>::sse_encode(self.send_to_ipod, serializer);
+        <bool>::sse_encode(self.shared_queue, serializer);
     }
 }
 

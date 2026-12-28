@@ -4266,7 +4266,10 @@ fn a_tracks_menu_offers_what_the_person_may_do_here() {
     }));
     let output = library.input(intent(Intent::OpenMenu {
         target: row,
-        facts: MenuFacts { send_to_ipod: true },
+        facts: MenuFacts {
+            send_to_ipod: true,
+            ..MenuFacts::default()
+        },
     }));
     let Some(Patch::Menu { items }) = output.patches.iter().find(|patch| matches!(patch, Patch::Menu { .. })) else {
         panic!("its items")
@@ -4276,6 +4279,40 @@ fn a_tracks_menu_offers_what_the_person_may_do_here() {
     assert!(ids.contains(&"sendToIpod") && ids.contains(&"copyTo"));
     let copy = items.iter().find(|item| item.id == "copyTo").unwrap();
     assert!(!copy.rule, "beside the iPod's");
+}
+
+#[test]
+fn a_family_songs_menu_adds_it_to_the_shared_queue_where_one_may() {
+    let family = Caps {
+        family: true,
+        ..Caps::default()
+    };
+    let row = MenuFor::Row {
+        key: "track:A/a.mp3".into(),
+    };
+    let mut own = library();
+    shelf_root(&mut own);
+    own.input(intent(Intent::ToggleFolder { folder: "A".into() }));
+    let mut library = library();
+    shelf_root_with(&mut library, family);
+    library.input(intent(Intent::ToggleFolder { folder: "A".into() }));
+    // Not offered unless the interface says there is a queue the person may add to.
+    assert!(!menu(&mut library, row.clone(), MenuFacts::default()).contains(&"sharedQueue".to_owned()));
+    let facts = MenuFacts {
+        shared_queue: true,
+        ..MenuFacts::default()
+    };
+    let ids = menu(&mut library, row.clone(), facts.clone());
+    assert_eq!(&ids[..3], ["next", "queue", "sharedQueue"], "{ids:?}");
+    let output = library.input(intent(Intent::ChooseMenu {
+        id: "sharedQueue".into(),
+    }));
+    assert!(output.patches.iter().any(|patch| matches!(
+        patch,
+        Patch::MenuAct(MenuAct::SharedQueue { tracks, .. }) if tracks == &vec!["A/a.mp3".to_owned()]
+    )));
+    // A folder of this machine has no shared queue.
+    assert!(!menu(&mut own, row, facts).contains(&"sharedQueue".to_owned()));
 }
 
 #[test]

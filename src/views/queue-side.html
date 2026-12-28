@@ -11,6 +11,8 @@
   const Key = await import("../../theme/default/components/key.html")
   const Menu = await import("../../theme/default/components/menu.html")
   const QueueList = await import("./queue-list.html")
+  const SharedQueue = await import("./shared-queue.html")
+  const Tabs = await import("../../theme/default/components/tabs.html")
 
   const { t } = await import("../lib/i18n")
   const { queueEntries, queueEyebrow, queueTitle } = await import("../lib/player")
@@ -19,6 +21,16 @@
   const { queueSlot } = await import("../helpers/queue-slot")
   const { STORAGE_KEYS, readStored, writeStored } = await import("../lib/storage")
   const { ui } = await import("../lib/ui")
+  const { followSharedQueue, sharedQueue } = await import("../lib/shared-queue")
+
+  // One's own queue, or the family's shared one, where the page works through a server
+  // (ROADMAP/2026-12-24/shared-queue.md, Q2). Songs dropped go to one's own.
+  followSharedQueue()
+  const tabs = () => [
+    { id: "mine", label: t("sharedQueue.tabMine") },
+    { id: "shared", label: t("sharedQueue.tabShared") }
+  ]
+  $: shared = sharedQueue.here && sharedQueue.tab === "shared"
 
   // Its width: the first, the least and the most, in rem.
   const WIDTH = { first: 22, least: 16, most: 36 } as const
@@ -90,7 +102,7 @@
     return { at: playing.index + 1 + slot, top: Math.min(body.bottom, Math.max(body.top, line)) - bounds.top }
   }
   const dragOver = (event: DragEvent) => {
-    if (!carriesSongs(event)) return
+    if (shared || !carriesSongs(event)) return
     event.preventDefault()
     if (event.dataTransfer) event.dataTransfer.dropEffect = "copy"
     over = true
@@ -104,6 +116,7 @@
     }
   }
   const drop = (event: DragEvent) => {
+    if (shared) return
     const at = placeAt(event)?.at
     over = false
     place = null
@@ -116,11 +129,11 @@
        @dragover="dragOver($event)" @dragleave="dragLeave($event)" @drop="drop($event)">
   <header class="head">
     <div class="heading">
-      <span class="mm-legend">{{ queueEyebrow() }}</span>
-      <h2 class="title">{{ queueTitle() }}</h2>
+      <span class="mm-legend">{{ shared ? (sharedQueue.queue?.creatorName ?? '') : queueEyebrow() }}</span>
+      <h2 class="title">{{ shared ? t('sharedQueue.title') : queueTitle() }}</h2>
     </div>
     <span class="keys">
-      <Menu size="sm" variant="ghost" :label="t('queue.menu')" :items="queueMenu()" @select="onQueueMenu($event.detail)">
+      <Menu :if="!shared" size="sm" variant="ghost" :label="t('queue.menu')" :items="queueMenu()" @select="onQueueMenu($event.detail)">
         <template :slot.icon>
           <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h5.5M11 11.5l1.75 1.75 1.75-1.75" /></svg>
         </template>
@@ -130,8 +143,10 @@
       </Key>
     </span>
   </header>
+  <div :if="sharedQueue.here" class="tabs"><Tabs plain :label="t('sharedQueue.title')" :items="tabs()" :model="sharedQueue.tab" @change="sharedQueue.tab = $event.detail" /></div>
   <div class="body">
-    <div :if="empty()" class="empty">
+    <SharedQueue :if="shared" />
+    <div :elseif="empty()" class="empty">
       <p>{{ t("queue.empty") }}</p>
       <p class="drop-hint">{{ t("queue.dropHere") }}</p>
     </div>
@@ -184,6 +199,7 @@
   .keys { display: flex; flex: none; align-items: center; gap: var(--mm-space-1); }
   .icon { width: .875rem; height: .875rem; }
   .body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  .tabs { flex: none; padding: var(--mm-space-2) var(--mm-space-3) 0; border-bottom: var(--mm-border-width) solid var(--mm-border); }
   /* Nothing in it: what to do, where the songs would be. */
   .empty { display: grid; gap: var(--mm-space-1); padding: var(--mm-space-4); }
   .empty p { margin: 0; }

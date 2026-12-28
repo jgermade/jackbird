@@ -842,7 +842,7 @@ export type MenuFor =
   | { type: "shown"; artist?: string | null };
 
 /** What only the interface knows yet, given with the menu. */
-export type MenuFacts = { sendToIpod?: boolean };
+export type MenuFacts = { sendToIpod?: boolean; sharedQueue?: boolean };
 
 /** An item of a menu: its glyph and row are the interface's, by its id. */
 export type MenuItem = {
@@ -864,6 +864,7 @@ export type MenuAct =
   | { type: "sendToIpod"; root: string; tracks: string[] }
   | { type: "adopt"; root: string; tracks: string[] }
   | { type: "removeFromIpod"; root: string; tracks: string[] }
+  | { type: "sharedQueue"; root: string; tracks: string[] }
   | { type: "artistPicture"; artist: string };
 
 /** Repeat: off, the whole queue, or this track. */

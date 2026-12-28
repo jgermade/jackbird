@@ -2,8 +2,9 @@
 // playlist entry's, an album's and a list's card in Details, and Details' own. The engine makes
 // their items and does the one chosen (crates/ui-engine/src/library/menus.rs, P3's step 8); this
 // page gives each its glyph and row, tells the engine what only it knows (whether an iPod can take
-// the songs; one's role is the engine's account), and does what
-// the engine asks of it (`menuAct`): a pane in view, the iPod's dialogs, the picture dialog.
+// the songs; whether the family's shared queue takes them; one's role is the engine's account),
+// and does what the engine asks of it (`menuAct`): a pane in view, the iPod's dialogs, the picture
+// dialog, songs added to the shared queue.
 // See RECORD/2026-11-04.github-actions-workflows.WIP.md (22:00 and 23:32, W4) and
 // RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md.
 
@@ -14,6 +15,7 @@ import { tellIpods } from "./dropping";
 import { askRemove, askSend, canSendFrom } from "./ipod";
 import { library } from "./library";
 import { Opaque } from "./opaque";
+import { addToShared, mayAddToShared } from "./shared-queue";
 import { ui } from "./ui";
 import { say } from "./ui-engine";
 import { act, menu, onMenuAct } from "./ui-engine/library";
@@ -54,7 +56,9 @@ const ICONS: Record<string, string> = {
   copyTo: "M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3",
   adopt: "M2.75 3.5h4l1.5 1.5h5v7.5H2.75zM8 7v4M6 9h4",
   sendToIpod: "M5 1.75h6v12.5H5zM8 4.5v4.5M6.25 7.25 8 9l1.75-1.75M7 12h2",
-  removeFromIpod: "M2.5 4.5h11M6 4.5V2.75h4V4.5M4 4.5l.75 9h6.5l.75-9"
+  removeFromIpod: "M2.5 4.5h11M6 4.5V2.75h4V4.5M4 4.5l.75 9h6.5l.75-9",
+  /** "Add to the shared queue" (ROADMAP/2026-12-24/shared-queue.md): the queue's lines, and two people. */
+  sharedQueue: "M2.5 4h7M2.5 8h5M2.5 12h4M11.5 9.5a1.25 1.25 0 1 0 0-.01M9 14c.3-1.5 1.2-2.25 2.5-2.25S13.7 12.5 14 14"
 };
 
 /** Pairs that share a row, side by side. */
@@ -67,7 +71,7 @@ const GROUPS: Record<string, string> = { next: "queue", queue: "queue", album: "
 export function openMenu(target: MenuFor): void {
   // Nothing of the menu before shows meanwhile (the desktop app's engine answers a moment later).
   menu.items = new Opaque([]);
-  act({ type: "openMenu", target, facts: { sendToIpod: canSendFrom(activeRoot.value.data) } });
+  act({ type: "openMenu", target, facts: { sendToIpod: canSendFrom(activeRoot.value.data), sharedQueue: mayAddToShared() } });
 }
 
 /** The items of the menu open, with their glyphs and rows. */
@@ -111,6 +115,9 @@ function onAct(asked: MenuAct): void {
       break;
     case "removeFromIpod":
       askRemove(asked.root, asked.tracks);
+      break;
+    case "sharedQueue":
+      void addToShared(asked.root, asked.tracks);
       break;
     case "artistPicture": {
       const root = $toRaw(library).activeRootId;
