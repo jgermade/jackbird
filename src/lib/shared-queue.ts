@@ -21,7 +21,7 @@ export const sharedQueue = $reactive({
   queue: null as SharedQueue | null,
   /** How far this machine's clock is behind the server's, in milliseconds. */
   offset: 0,
-  /** Which queue the queue's panel shows. */
+  /** Which queue the queue's panel shows: chosen in its menu (lib/queue-menu.ts). */
   tab: "mine" as "mine" | "shared",
   busy: false,
   error: ""
@@ -51,8 +51,23 @@ async function read(client: ServiceClient): Promise<void> {
   told(answer.queue);
 }
 
-/** Follows the shared queue of the server the page works through, if it does; idempotent. */
+let asking = false;
+
+/**
+ * Follows the shared queue of the server the page works through, if it does; idempotent. From the
+ * first call on, whoever signs in or out is followed too: a view drawn before the account is known
+ * (Colibrí's, as the page loads) asks only once.
+ */
 export function followSharedQueue(): void {
+  if (asking) return follow();
+  asking = true;
+  account.$effect(() => {
+    void [account.active, account.me];
+    follow();
+  });
+}
+
+function follow(): void {
   const client = account.active && account.me ? currentServer() : null;
   if (followed && followed.client === client) return;
   followed?.stop();
