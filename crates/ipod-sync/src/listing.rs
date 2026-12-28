@@ -6,8 +6,8 @@
 use std::path::{Path, PathBuf};
 
 use jackbird_ipod::artwork::{self, ArtworkDb};
-use jackbird_ipod::device::{self, Checksum, Facts};
-use jackbird_ipod::{cdb, db, sysinfo};
+use jackbird_ipod::device::{self, Facts};
+use jackbird_ipod::{cdb, db};
 
 use crate::{Error, artwork_dir, err, io, itunes};
 
@@ -91,36 +91,17 @@ pub fn find_in(places: impl IntoIterator<Item = PathBuf>) -> Vec<Found> {
 /// GUID, when its `SysInfo` names none.
 pub use jackbird_ipod_send::NO_SYSINFO;
 
-/// Whether jackbird can write to the iPod at `root`: a nano 5G, 6G or 7G (an
-/// `iTunesCDB` signed with `hash72` or `hashAB`) whose `SysInfoExtended` is on its disk, or
-/// an iPod with an `iTunesDB` laid out as the 5G's that names no checksum (the
-/// iPod video 5G) or `hash58` verified for its GUID (the classic, the nano 3G/4G).
+/// Whether jackbird can write to the iPod at `root` ([`jackbird_ipod_send::writable`], on the
+/// files on its disk).
 pub fn writable(root: &Path) -> Result<(), String> {
-    let only = "jackbird writes only to an iPod nano 5G, 6G or 7G, an iPod video 5G, or an iPod classic or nano 3G/4G";
-    let Ok(raw) = std::fs::read(itunes(root).join("iTunesCDB")) else {
-        let raw = std::fs::read(itunes(root).join("iTunesDB")).map_err(|_| only.to_string())?;
-        let database = db::parse(&raw).map_err(|e| e.to_string())?;
-        crate::plain_signing(root, &raw, database.checksum_scheme).map_err(|e| format!("{only}: {}", e.0))?;
-        let tree = jackbird_ipod::chunk::parse(&raw).map_err(|e| e.to_string())?;
-        if !jackbird_ipod::itunesdb::is_plain_database(&tree) {
-            return Err(format!("{only}: this one's iTunesDB is laid out otherwise"));
-        }
-        return Ok(());
-    };
-    let data = cdb::inflate(&raw).map_err(|e| e.to_string())?;
-    let database = db::parse(&data).map_err(|e| e.to_string())?;
-    // The nano 5G's Music names hash58 in the header, and signs with hash72.
-    if Checksum::from_scheme(database.checksum_scheme) != Some(Checksum::HashAb)
-        && jackbird_ipod::hash72::Secret::from_database(&raw).is_none()
-    {
-        return Err("jackbird writes only to an iPod nano 5G (hash72), 6G or 7G (hashAB)".into());
-    }
-    let extended = root.join("iPod_Control").join("Device").join("SysInfoExtended");
-    let text = std::fs::read_to_string(&extended).map_err(|_| NO_SYSINFO.to_string())?;
-    if sysinfo::extended_values(&text).is_empty() {
-        return Err("its SysInfoExtended is empty".into());
-    }
-    Ok(())
+    let device = root.join("iPod_Control").join("Device");
+    let text = |path: PathBuf| std::fs::read_to_string(path).ok();
+    jackbird_ipod_send::writable(
+        std::fs::read(itunes(root).join("iTunesCDB")).ok().as_deref(),
+        std::fs::read(itunes(root).join("iTunesDB")).ok().as_deref(),
+        text(device.join("SysInfo")).as_deref(),
+        text(device.join("SysInfoExtended")).as_deref(),
+    )
 }
 
 /// What the app shows of a mounted iPod beside its songs (`RECORD/2026-11-14.ipod-sync.WIP.md`, W5).
