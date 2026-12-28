@@ -1,6 +1,7 @@
 //! Updating the service from the app (Preferences, Server; owners): the latest release's version,
 //! whether this one can update itself, and the update, which puts the release's binary for this
-//! system in place of its own and leaves its service manager to start it again. See
+//! system in place of its own and leaves its service manager to start it again. Installed with the
+//! system on Linux, where the binary is root's, it asks its helper instead (helper.rs). See
 //! RECORD/2026-11-03.deck-design-system.WIP.md (2026-11-19, updating the server from the app).
 //!
 //! The latest release is told by where GitHub's `releases/latest` page leads (its tag), and its
@@ -28,7 +29,7 @@ use crate::{Answer, ApiError, Service};
 /// Where the releases are.
 const RELEASES: &str = "https://github.com/jgermade/jackbird/releases";
 /// The checksums' file each release carries beside the binaries.
-const SUMS: &str = "SHA256SUMS";
+pub(crate) const SUMS: &str = "SHA256SUMS";
 /// How long the latest release is kept before GitHub is asked again.
 const KEEP: Duration = Duration::from_secs(3600);
 /// The most a download may bring (a binary is some tens of megabytes).
@@ -50,6 +51,8 @@ pub struct Release {
 pub enum Situation {
     /// It runs the installed binary at logon, which it may replace: this one.
     Yes(PathBuf),
+    /// Installed with the system, with a helper there to ask (Linux).
+    Helped,
     /// In a container: the image is updated by pulling it.
     Container,
     /// Installed with the system: the binary is the administrator's.
@@ -64,7 +67,7 @@ impl Situation {
     /// Its name in the API.
     pub fn name(&self) -> &'static str {
         match self {
-            Situation::Yes(_) => "yes",
+            Situation::Yes(_) | Situation::Helped => "yes",
             Situation::Container => "container",
             Situation::System => "system",
             Situation::Manual => "manual",
@@ -75,7 +78,14 @@ impl Situation {
 
 /// How this one runs: in a container (`JACKBIRD_LISTEN` on every address), or as the binary
 /// installed one way or the other for the person whose home `home` is, or by hand.
-pub fn situation(os: Os, exe: &Path, listen: Option<&str>, home: &Path, writable: impl Fn(&Path) -> bool) -> Situation {
+pub fn situation(
+    os: Os,
+    exe: &Path,
+    listen: Option<&str>,
+    home: &Path,
+    helped: bool,
+    writable: impl Fn(&Path) -> bool,
+) -> Situation {
     if listen
         .and_then(|listen| listen.parse::<std::net::IpAddr>().ok())
         .is_some_and(|listen| listen.is_unspecified())
@@ -89,7 +99,7 @@ pub fn situation(os: Os, exe: &Path, listen: Option<&str>, home: &Path, writable
         config: PathBuf::new(),
     };
     if exe == binary_path(os, Way::System, &person) {
-        return Situation::System;
+        return if helped { Situation::Helped } else { Situation::System };
     }
     if exe != binary_path(os, Way::Logon, &person) {
         return Situation::Manual;
@@ -98,6 +108,22 @@ pub fn situation(os: Os, exe: &Path, listen: Option<&str>, home: &Path, writable
         Some(folder) if writable(folder) => Situation::Yes(exe.to_path_buf()),
         _ => Situation::ReadOnly,
     }
+}
+
+/// Whether the helper of a service installed with the system is there.
+fn helped() -> bool {
+    #[cfg(target_os = "linux")]
+    return crate::helper::listens();
+    #[cfg(not(target_os = "linux"))]
+    false
+}
+
+/// The update last asked of the helper, as the API says it.
+fn job() -> Value {
+    #[cfg(target_os = "linux")]
+    return json!(crate::helper::job());
+    #[cfg(not(target_os = "linux"))]
+    Value::Null
 }
 
 /// This process's situation.
@@ -112,6 +138,7 @@ fn here() -> Situation {
         &exe,
         std::env::var("JACKBIRD_LISTEN").ok().as_deref(),
         &home,
+        helped(),
         |folder| {
             let probe = folder.join(".jackbird-update-probe");
             let ok = std::fs::write(&probe, b"").is_ok();
@@ -270,10 +297,10 @@ pub fn dechunk(mut raw: &[u8]) -> Result<Vec<u8>, String> {
 }
 
 /// One `GET` over HTTPS, to its end (`Connection: close`), redirects followed.
-async fn fetch(url: &str, accept: &str) -> Result<Response, String> {
+async fn fetch(url: &str, accept: &str, within: Duration) -> Result<Response, String> {
     let mut url = url.to_owned();
     for _ in 0..5 {
-        let response = tokio::time::timeout(Duration::from_secs(120), fetch_once(&url, accept))
+        let response = tokio::time::timeout(within, fetch_once(&url, accept))
             .await
             .map_err(|_| format!("{url}: no answer in time"))??;
         if (300..400).contains(&response.status)
@@ -367,30 +394,35 @@ async fn latest() -> Result<Release, String> {
     Ok(release)
 }
 
+/// A file's SHA-256, as `SHA256SUMS` writes it.
+pub(crate) fn sha256(bytes: &[u8]) -> String {
+    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// One of a release's files, downloaded.
+pub(crate) async fn asset(release: &Release, name: &str, within: Duration) -> Result<Vec<u8>, String> {
+    let url = format!("{RELEASES}/download/{}/{name}", release.tag);
+    let got = fetch(&url, "application/octet-stream", within).await?;
+    if got.status == 200 {
+        Ok(got.body)
+    } else {
+        Err(format!("the release has no {name} ({})", got.status))
+    }
+}
+
 /// The release's binary for this system, checked, put in place of `exe`.
 async fn apply(exe: &Path, release: &Release) -> Result<(), String> {
     let name =
         asset_name(std::env::consts::OS, std::env::consts::ARCH).ok_or("the release has no binary for this system")?;
-    let at = |file: &str| format!("{RELEASES}/download/{}/{file}", release.tag);
-    let (sums_url, binary_url) = (at(SUMS), at(&name));
-    let sums = fetch(&sums_url, "application/octet-stream").await?;
-    if sums.status != 200 {
-        return Err("the release has no SHA256SUMS".into());
-    }
-    let expected = checksum_for(&String::from_utf8_lossy(&sums.body), &name)
+    let within = Duration::from_secs(120);
+    let sums = asset(release, SUMS, within).await?;
+    let expected = checksum_for(&String::from_utf8_lossy(&sums), &name)
         .ok_or_else(|| format!("SHA256SUMS does not list {name}"))?;
-    let binary = fetch(&binary_url, "application/octet-stream").await?;
-    if binary.status != 200 {
-        return Err(format!("the release has no {name} ({})", binary.status));
-    }
-    let got: String = Sha256::digest(&binary.body)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
-    if got != expected {
+    let binary = asset(release, &name, within).await?;
+    if sha256(&binary) != expected {
         return Err(format!("{name}'s SHA-256 is not the release's"));
     }
-    put_in_place(exe, &binary.body)
+    put_in_place(exe, &binary)
 }
 
 /// Writes `bytes` beside `exe` and moves it into its place, executable. On Windows, which does not
@@ -425,23 +457,46 @@ async fn state() -> Json<Value> {
             "latest": release.version,
             "newer": is_newer(&release.version, version),
             "can": can.name(),
+            "job": job(),
         })),
-        Err(error) => {
-            Json(json!({ "version": version, "latest": null, "newer": false, "can": can.name(), "error": error }))
-        }
+        Err(error) => Json(
+            json!({ "version": version, "latest": null, "newer": false, "can": can.name(), "error": error, "job": job() }),
+        ),
     }
 }
 
 /// Updates to the latest release, then exits so that its manager starts the new binary.
 async fn update(State(service): State<Arc<Service>>, Extension(person): Extension<Person>) -> Answer<Json<Value>> {
     let refuse = |message: String| ApiError::new(StatusCode::CONFLICT, "update", message);
-    let Situation::Yes(exe) = here() else {
-        return Err(refuse(format!("this server cannot update itself ({})", here().name())));
-    };
+    let can = here();
+    if can.name() != "yes" {
+        return Err(refuse(format!("this server cannot update itself ({})", can.name())));
+    }
     let release = latest().await.map_err(refuse)?;
     if !is_newer(&release.version, env!("JACKBIRD_VERSION")) {
         return Err(refuse("this is the latest version already".into()));
     }
+    let log = || {
+        service.store.log(
+            &person.name,
+            "update",
+            "",
+            &format!("{} → {}", env!("JACKBIRD_VERSION"), release.version),
+        );
+    };
+    let Situation::Yes(exe) = can else {
+        #[cfg(target_os = "linux")]
+        {
+            if crate::helper::job().is_some_and(|job| job.busy) {
+                return Err(refuse("an update is under way".into()));
+            }
+            crate::helper::ask(&release.version)
+                .await
+                .map_err(|error| ApiError::new(StatusCode::BAD_GATEWAY, "update", error))?;
+            log();
+        }
+        return Ok(Json(json!({ "updating": true, "version": release.version })));
+    };
     if UPDATING.swap(true, Ordering::SeqCst) {
         return Err(refuse("an update is under way".into()));
     }
@@ -449,12 +504,7 @@ async fn update(State(service): State<Arc<Service>>, Extension(person): Extensio
         UPDATING.store(false, Ordering::SeqCst);
         return Err(ApiError::new(StatusCode::BAD_GATEWAY, "update", error));
     }
-    service.store.log(
-        &person.name,
-        "update",
-        "",
-        &format!("{} → {}", env!("JACKBIRD_VERSION"), release.version),
-    );
+    log();
     println!("jackbird-service: updated to {}; starting again", release.version);
     tokio::spawn(async {
         tokio::time::sleep(Duration::from_secs(1)).await;
@@ -573,6 +623,7 @@ mod tests {
         let file = fetch(
             &format!("{RELEASES}/download/{}/{name}", release.tag),
             "application/octet-stream",
+            Duration::from_secs(120),
         )
         .await
         .unwrap();
@@ -613,16 +664,19 @@ mod tests {
         );
         let yes = |_: &Path| true;
         assert_eq!(
-            situation(Os::Linux, &logon, None, home, yes),
+            situation(Os::Linux, &logon, None, home, false, yes),
             Situation::Yes(logon.clone())
         );
-        assert_eq!(situation(Os::Linux, &logon, None, home, |_| false), Situation::ReadOnly);
         assert_eq!(
-            situation(Os::Linux, &logon, Some("0.0.0.0"), home, yes),
+            situation(Os::Linux, &logon, None, home, false, |_| false),
+            Situation::ReadOnly
+        );
+        assert_eq!(
+            situation(Os::Linux, &logon, Some("0.0.0.0"), home, false, yes),
             Situation::Container
         );
         assert_eq!(
-            situation(Os::Linux, &logon, Some("127.0.0.1"), home, yes),
+            situation(Os::Linux, &logon, Some("127.0.0.1"), home, false, yes),
             Situation::Yes(logon.clone())
         );
         assert_eq!(
@@ -631,6 +685,7 @@ mod tests {
                 Path::new("/usr/local/lib/jackbird/jackbird-service"),
                 None,
                 home,
+                false,
                 yes
             ),
             Situation::System
@@ -641,6 +696,7 @@ mod tests {
                 Path::new("/home/ana/src/target/debug/jackbird-service"),
                 None,
                 home,
+                false,
                 yes
             ),
             Situation::Manual

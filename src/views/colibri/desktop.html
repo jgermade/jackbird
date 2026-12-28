@@ -43,6 +43,8 @@
   const { coverThumb } = await import("../../lib/covers")
   const { peakMotion } = await import("../../helpers/spectrum")
   const { preferences } = await import("../../lib/preferences")
+  const { preferencesLabel } = await import("../../lib/server-update")
+  const UpdateMark = await import("../update-mark.html")
   const { rowPixels } = await import("../../helpers/density")
   // The queue's rows drawn a window at a time (jq79's `:window`, as Deck's queue and the phone's),
   // each 3.5rem: `--queue-row-height` in the stylesheet, in pixels here.
@@ -228,7 +230,7 @@
   // The app's menu (the owner, 2026-12-16), ⋮ at the player bar's right end: Preferences and
   // Find duplicates, each its dialog (the duplicates are a catalogue's: none open, not offered).
   const appItems = () => [
-    { id: "preferences", label: t("preferences.title"), icon: ICONS.settings },
+    { id: "preferences", label: preferencesLabel(), icon: ICONS.settings },
     { id: "duplicates", label: t("duplicates.find"), icon: ICONS.copies, disabled: !split || busy() }
   ]
   const chooseApp = (id: string) => {
@@ -502,7 +504,7 @@
                :spectrum="readSpectrum" :spectrumLook="preferences.spectrumLook" :peaks="peakMotion(preferences.peakFall)"
                @toggle="togglePlay()" @previous="previous()" @next="next()" @like="like()" @shuffle="shuffleQueue()" @repeat="turnRepeat()"
                @seek="seekTo($event.detail)" @open="openDetails()" @queue="turn('queue')" @lyrics="turnLyrics()" @mini="toggleCompact()">
-      <Menu :label="t('colibri.appMenu')" :items="appItems" @select="chooseApp($event.detail)" />
+      <UpdateMark><Menu :label="t('colibri.appMenu')" :items="appItems" @select="chooseApp($event.detail)" /></UpdateMark>
     </PlayerBar>
   </div>
 </div>

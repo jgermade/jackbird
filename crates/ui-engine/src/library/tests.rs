@@ -5836,7 +5836,7 @@ fn updating_the_server_waits_for_its_new_version() {
     assert_eq!(asked[0].2, "update");
     let ask_again = |output: &Output| {
         output.requests.iter().find_map(|request| match &request.effect {
-            Effect::Service { path, delay_ms, .. } if path == "info" => Some((request.id, *delay_ms)),
+            Effect::Service { path, delay_ms, .. } if path == "update" => Some((request.id, *delay_ms)),
             _ => None,
         })
     };
@@ -5883,6 +5883,30 @@ fn updating_the_server_waits_for_its_new_version() {
         server_of(&output).unwrap().update.error,
         Some(Text::new("server.updateLate"))
     );
+
+    // Its helper at it (Linux, with the system): waited for as long as it says so, and told how it
+    // ended. A page loaded meanwhile waits too.
+    let job = |phase: &str, busy: bool| {
+        serde_json::json!({ "version": "1.3.0", "latest": "1.4.0", "newer": true, "can": "yes",
+            "job": { "target": "1.4.0", "phase": phase, "busy": busy, "error": "no answer" } })
+    };
+    let asked = services(&server_act(&mut library, ServerAct::LoadUpdate));
+    let output = done(&mut library, asked[0].0, answered(job("downloading", true)));
+    assert!(server_of(&output).unwrap().update.busy);
+    let (id, _) = ask_again(&output).unwrap();
+    *clock.lock().unwrap() = NOW + 400_000.0;
+    let output = done(&mut library, id, answered(job("installing", true)));
+    let (id, _) = ask_again(&output).unwrap();
+    let output = done(&mut library, id, answered(job("rolledBack", false)));
+    assert!(ask_again(&output).is_none());
+    let update = server_of(&output).unwrap().update;
+    let problem = Text::new("server.updateRolledBack")
+        .with("version", "1.4.0")
+        .with("why", "no answer");
+    assert!(!update.busy && update.error == Some(problem.clone()));
+    let asked = services(&server_act(&mut library, ServerAct::LoadUpdate));
+    let output = done(&mut library, asked[0].0, answered(job("rolledBack", false)));
+    assert_eq!(server_of(&output).unwrap().update.error, Some(problem));
 }
 
 // ─── One's own (P5, step 4) ──────────────────────────────────────────────────

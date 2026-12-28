@@ -48,6 +48,11 @@ futures-util = { version = "=0.3.34", default-features = false }
 # system tells them (Linux hwmon, macOS SMC, Windows WMI). Its unsafe code is its own.
 sysinfo = { version = "=0.38.4", default-features = false, features = ["system", "component"] }
 
+# Updating a service installed with the system (helper.rs, provenance.rs): the release's signature,
+# checked by root before it installs anything. Linux's alone.
+[target.'cfg(target_os = "linux")'.dependencies]
+sigstore-verify = { version = "=0.18.0", default-features = false, features = ["aws-lc-rs", "rustls-no-provider"] }
+
 # Running under Windows' Service Control Manager, installed with the system (S2).
 [target.'cfg(windows)'.dependencies]
 windows-service = "=0.8.1"
@@ -55,6 +60,11 @@ windows-service = "=0.8.1"
 [dev-dependencies]
 p256 = { version = "=0.14.0", features = ["ecdsa"] }
 tokio = { version = "=1.54.1", features = ["rt-multi-thread", "macros"] }
+
+[features]
+# For scripts/update-check.sh alone: releases read from the folder root names in the helper's unit
+# (JACKBIRD_TRY_RELEASES), their signature not checked. Never in a release's build.
+try-updates = []
 
 [lints]
 workspace = true

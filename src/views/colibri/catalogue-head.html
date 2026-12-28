@@ -23,6 +23,8 @@
   const { ui } = await import("../../lib/ui")
   const { activeRoot, setView } = await import("../../lib/workspace")
   const { preferences } = await import("../../lib/preferences")
+  const { preferencesLabel } = await import("../../lib/server-update")
+  const UpdateMark = await import("../update-mark.html")
 
   const VIEW_LABELS: Record<string, string> = { files: "views.files", playlists: "views.playlists", albumsByArtist: "views.albumsByArtist", albums: "views.albums", compilations: "views.compilations" }
   const VIEW_ICONS: Record<string, string> = { files: ICONS.folder, playlists: ICONS.lists, artists: ICONS.artist, albumsByArtist: ICONS.artist, albums: ICONS.album, compilations: ICONS.compilation }
@@ -56,7 +58,7 @@
         <NavRow :if="canOpen()" :label="t('colibri.openCatalogue')" :icon="ICONS.plus" @choose="openAdding()" />
       </div>
     </Dropdown></span>
-    <IconKey :if="phone" :icon="ICONS.settings" :label="t('preferences.title')" @click="ui.preferencesOpen = true" />
+    <UpdateMark :if="phone"><IconKey :icon="ICONS.settings" :label="preferencesLabel()" @click="ui.preferencesOpen = true" /></UpdateMark>
     <IconKey :else :icon="ICONS.search" size="sm" :label="t('search.openKeys')" @click="$emit('search')" />
   </div>
   <div :if="shown()" class="views">

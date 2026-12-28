@@ -118,9 +118,15 @@ Docker: a proxy with HTTPS in front (Caddy: `caddy reverse-proxy --from music.ex
 localhost:4646`) and the instance's address set in **Sign-in**. **Updating**: the one-line
 setup's **update**, `jackbird-service update` with the new binary, the desktop app's **Update**,
 or, for an owner, from any of the apps or the page: **Preferences**, **Server**, **Update to …**
-(installed at logon; the service checks the release's `SHA256SUMS`, puts the new binary in place
-and is started again by its service manager; installed with the system, or in a container, it
-says what to run instead).
+(an owner sees a dot on Preferences when there is a newer release). Installed at logon, the service
+checks the release's `SHA256SUMS`, puts the new binary in place and is started again by its service
+manager. Installed with the system on Linux, a helper does it as root (`jackbird-update.socket`,
+which only the service's person can ask, and only for a later version): it checks that the release
+was signed by this repository's release workflow, keeps the binary and the databases, and puts them
+back if the new version does not answer in 90 seconds; its log is in `journalctl -u
+'jackbird-update@*'`. An installation from before the helper (0.4.10 and earlier) gets it the next
+time it is updated on its machine. With the system on macOS and Windows, or in a container, the app
+says what to run instead.
 
 ## The desktop app
 

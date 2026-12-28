@@ -107,30 +107,9 @@ fn current_uid() -> u32 {
     command_line("id", &["-u"]).and_then(|id| id.parse().ok()).unwrap_or(0)
 }
 
-/// Whether the service answers on its port, and its version.
-fn answering(port: u16) -> Option<String> {
-    use std::io::{Read, Write};
-    let mut stream = std::net::TcpStream::connect_timeout(
-        &SocketAddr::from(([127, 0, 0, 1], port)),
-        std::time::Duration::from_secs(2),
-    )
-    .ok()?;
-    stream.set_read_timeout(Some(std::time::Duration::from_secs(2))).ok()?;
-    write!(
-        stream,
-        "GET /api/info HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
-    )
-    .ok()?;
-    let mut response = String::new();
-    stream.read_to_string(&mut response).ok()?;
-    let body = response.split_once("\r\n\r\n")?.1;
-    let info: serde_json::Value = serde_json::from_str(body).ok()?;
-    (info["name"] == "jackbird-service").then(|| info["version"].as_str().unwrap_or("").to_owned())
-}
-
 fn status(person: &Person) -> serde_json::Value {
     let port = Config::load(&person.config).map_or(config::PORT, |config| config.port);
-    let version = answering(port);
+    let version = install::answering(port);
     serde_json::json!({
         "installed": install::installed(Os::current(), person),
         "running": version.is_some(),
@@ -179,6 +158,32 @@ fn main() {
             match install::start_or_stop(os, &person(&flags(&args[1..])), command == "start") {
                 Ok(_) => println!("{}", serde_json::json!({ command: true })),
                 Err(why) => fail(command, why),
+            }
+        }
+        // The helper's two (helper.rs): root's, started by its socket, and the person's own.
+        #[cfg(target_os = "linux")]
+        Some("apply-update") => {
+            if let Err(why) = jackbird_service::helper::run(person(&flags(&args[1..]))) {
+                fail("apply-update", why);
+            }
+        }
+        #[cfg(target_os = "linux")]
+        Some("databases") => {
+            let what = args.get(1).cloned().unwrap_or_else(|| usage());
+            match jackbird_service::helper::databases(&what, &person(&flags(&args[2..])).config) {
+                Ok(port) => println!("{port}"),
+                Err(why) => fail("databases", why),
+            }
+        }
+        // The release workflow checks what it signed before publishing it.
+        #[cfg(target_os = "linux")]
+        Some("verify-release") => {
+            let version = args.get(1).cloned().unwrap_or_else(|| usage());
+            let read = |name: &str| std::fs::read_to_string(name).unwrap_or_else(|error| fail(name, error));
+            let (sums, bundle) = (read("SHA256SUMS"), read("SHA256SUMS.sigstore.json"));
+            match jackbird_service::provenance::check_manifest(&sums, &bundle, &version) {
+                Ok(()) => println!("{version}: signed by its release workflow"),
+                Err(why) => fail("verify-release", why),
             }
         }
         Some("setup") => console::setup(&flags(&args[1..])),

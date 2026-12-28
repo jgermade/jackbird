@@ -24,6 +24,7 @@ on:
       - "crates/**"
       - "src/**"
       - "scripts/service-check.cjs"
+      - "scripts/update-check.sh"
       - "scripts/signin-check.cjs"
       - "scripts/free-port.cjs"
       - "scripts/library-check.cjs"
@@ -94,6 +95,14 @@ jobs:
       - run: npm run build
 
       - run: cargo build --release -p jackbird-service --locked
+
+      # A service installed with the system, updated by its helper on this machine's systemd, and put
+      # back when the new one does not start (crates/service/src/helper.rs).
+      - name: Updating one installed with the system (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cargo build -p jackbird-service --features try-updates --locked
+          sudo sh scripts/update-check.sh target/debug/jackbird-service
 
       - name: Chromium for the check
         shell: bash

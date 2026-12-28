@@ -122,6 +122,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -158,9 +160,31 @@ jobs:
           merge-multiple: true
 
       # Each of the service's binaries' SHA-256, which a server updating itself from the app checks
-      # before it uses one (crates/service/src/update.rs).
+      # before it uses one (crates/service/src/update.rs). The VERSION line (the digest of the version
+      # and a line's end) binds them to this release: the signature below is of `main`'s workflow.
       - name: The service's checksums
-        run: (cd service && sha256sum jackbird-service-* > SHA256SUMS && cat SHA256SUMS)
+        run: |
+          cd service
+          sha256sum jackbird-service-* > SHA256SUMS
+          printf '%s  VERSION\n' "$(printf '%s\n' "${TAG#v}" | sha256sum | cut -d ' ' -f 1)" >> SHA256SUMS
+          cat SHA256SUMS
+
+      # Signed as built by this workflow: a service installed with the system on Linux checks it,
+      # as root, before it installs a release (crates/service/src/provenance.rs). Checked here
+      # first, by the binary being released, since a release it refuses could not be updated to.
+      - uses: actions/attest-build-provenance@v4
+        id: provenance
+        with:
+          subject-path: service/SHA256SUMS
+
+      - name: The signature, as a server will check it
+        env:
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          cd service
+          cp "$BUNDLE" SHA256SUMS.sigstore.json
+          chmod +x jackbird-service-linux-x64-static
+          ./jackbird-service-linux-x64-static verify-release "${TAG#v}"
 
       # The desktop bundles come in their bundler's folders (deb/, appimage/, dmg/, nsis/): every
       # file is attached, never a folder.

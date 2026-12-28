@@ -28,6 +28,8 @@ pub mod analyse;
 pub mod auth;
 pub mod config;
 pub mod events;
+#[cfg(target_os = "linux")]
+pub mod helper;
 pub mod install;
 mod library_api;
 mod machine;
@@ -36,6 +38,8 @@ mod opensubsonic;
 mod passkeys;
 pub mod people;
 mod people_api;
+#[cfg(target_os = "linux")]
+pub mod provenance;
 pub mod queue;
 mod queue_api;
 pub mod safety_api;

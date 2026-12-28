@@ -19,6 +19,12 @@ pub const NAME: &str = "jackbird-service";
 /// Its label for launchd, and its unit's name for systemd.
 pub const LABEL: &str = "es.germade.jackbird.service";
 const UNIT: &str = "jackbird.service";
+/// The helper that updates it, installed with the system on Linux (helper.rs): the socket the
+/// service asks it by, and the unit each request starts.
+const HELPER_SOCKET: &str = "jackbird-update.socket";
+const HELPER_UNIT: &str = "jackbird-update@.service";
+/// Where that socket is.
+pub const HELPER_SOCKET_PATH: &str = "/run/jackbird-update.sock";
 
 /// How the service is started.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
@@ -138,6 +144,92 @@ pub fn systemd_unit(binary: &Path, person: &Person, way: Way) -> String {
     )
 }
 
+/// The helper's units (Linux, with the system): the socket, the person's alone, and what each
+/// request starts, as root: the installed binary's `apply-update`, for that person.
+pub fn helper_units(binary: &Path, person: &Person) -> Vec<(PathBuf, String)> {
+    // Systemd expands `%` and `$` in a command.
+    let quote = |text: &str| {
+        let text = text.replace('\\', "\\\\").replace('"', "\\\"");
+        format!("\"{}\"", text.replace('%', "%%").replace('$', "$$"))
+    };
+    let folder = Path::new("/etc/systemd/system");
+    let socket = format!(
+        "[Unit]\nDescription=jackbird's updates, asked from its app\n\n[Socket]\nListenStream={HELPER_SOCKET_PATH}\nAccept=yes\nMaxConnections=1\nSocketUser={}\nSocketMode=0600\nRemoveOnStop=yes\n\n[Install]\nWantedBy=sockets.target\n",
+        person.user
+    );
+    let unit = format!(
+        "[Unit]\nDescription=Updates jackbird's service to a signed release\nCollectMode=inactive-or-failed\n\n[Service]\nStandardInput=socket\nStandardOutput=socket\nStandardError=journal\nExecStart={} apply-update --user {} --home {} --config {}\nRuntimeMaxSec=30min\nStateDirectory=jackbird-update\nStateDirectoryMode=0700\nNoNewPrivileges=yes\nPrivateTmp=yes\nProtectSystem=full\nReadWritePaths={}\nProtectKernelTunables=yes\nProtectKernelModules=yes\nProtectControlGroups=yes\nRestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK\n",
+        quote(&p(binary)),
+        quote(&person.user),
+        quote(&p(&person.home)),
+        quote(&p(&person.config)),
+        binary.parent().map(p).unwrap_or_default(),
+    );
+    vec![(folder.join(HELPER_SOCKET), socket), (folder.join(HELPER_UNIT), unit)]
+}
+
+/// Who a unit of ours runs the service as, and with which configuration.
+pub fn unit_person(unit: &str) -> Option<(String, PathBuf)> {
+    let user = unit.lines().find_map(|line| line.strip_prefix("User="))?;
+    let command = unit.lines().find_map(|line| line.strip_prefix("ExecStart="))?;
+    let quoted = command.split_once(" --config \"")?.1.strip_suffix('"')?;
+    let config = quoted.replace("\\\"", "\"").replace("\\\\", "\\");
+    Some((user.to_owned(), PathBuf::from(config)))
+}
+
+/// Writes the helper's units for whoever the installed service runs as, and has it listen: on an
+/// update too, so that one installed before the helper gets it.
+fn install_helper(binary: &Path, person: &Person) -> Result<(), String> {
+    let place = registration(Os::Linux, Way::System, person);
+    let unit = std::fs::read_to_string(&place).map_err(|error| format!("{}: {error}", place.display()))?;
+    let (user, config) =
+        unit_person(&unit).ok_or_else(|| format!("{}: whose service it is was not found", place.display()))?;
+    let entry = Command::new("getent")
+        .args(["passwd", &user])
+        .output()
+        .map_err(|error| format!("getent: {error}"))?;
+    let home = String::from_utf8_lossy(&entry.stdout)
+        .trim()
+        .split(':')
+        .nth(5)
+        .map(PathBuf::from)
+        .ok_or_else(|| format!("{user}'s home folder was not found"))?;
+    let person = Person {
+        user,
+        home,
+        config,
+        ..person.clone()
+    };
+    for (path, text) in helper_units(binary, &person) {
+        std::fs::write(&path, text).map_err(|error| format!("{}: {error}", path.display()))?;
+    }
+    run_command(&[s("systemctl"), s("daemon-reload")])?;
+    run_command(&[s("systemctl"), s("enable"), s(HELPER_SOCKET)])?;
+    // Started again: one listening already keeps what its old unit said.
+    run_command(&[s("systemctl"), s("restart"), s(HELPER_SOCKET)])
+}
+
+/// Whether the service answers on its port, and its version.
+pub fn answering(port: u16) -> Option<String> {
+    use std::io::{Read, Write};
+    let mut stream = std::net::TcpStream::connect_timeout(
+        &std::net::SocketAddr::from(([127, 0, 0, 1], port)),
+        std::time::Duration::from_secs(2),
+    )
+    .ok()?;
+    stream.set_read_timeout(Some(std::time::Duration::from_secs(2))).ok()?;
+    write!(
+        stream,
+        "GET /api/info HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+    )
+    .ok()?;
+    let mut response = String::new();
+    stream.read_to_string(&mut response).ok()?;
+    let body = response.split_once("\r\n\r\n")?.1;
+    let info: serde_json::Value = serde_json::from_str(body).ok()?;
+    (info["name"] == "jackbird-service").then(|| info["version"].as_str().unwrap_or("").to_owned())
+}
+
 fn xml(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -182,13 +274,17 @@ pub fn install_plan(os: Os, way: Way, person: &Person, password: Option<&str>) -
                 vec![s("systemctl"), s("--user"), s("enable"), s("--now"), s(UNIT)],
             ],
         ),
-        (Os::Linux, Way::System) => (
-            vec![(place, systemd_unit(&binary, person, way))],
-            vec![
-                vec![s("systemctl"), s("daemon-reload")],
-                vec![s("systemctl"), s("enable"), s("--now"), s(UNIT)],
-            ],
-        ),
+        (Os::Linux, Way::System) => {
+            let mut files = vec![(place, systemd_unit(&binary, person, way))];
+            files.extend(helper_units(&binary, person));
+            (
+                files,
+                vec![
+                    vec![s("systemctl"), s("daemon-reload")],
+                    vec![s("systemctl"), s("enable"), s("--now"), s(UNIT), s(HELPER_SOCKET)],
+                ],
+            )
+        }
         (Os::Macos, Way::Logon) => (
             vec![(place.clone(), launchd_plist(&binary, person, way))],
             vec![vec![
@@ -268,10 +364,21 @@ pub fn uninstall_plan(os: Os, way: Way, person: &Person) -> Plan {
             vec![(place, String::new())],
             vec![vec![s("systemctl"), s("--user"), s("disable"), s("--now"), s(UNIT)]],
         ),
-        (Os::Linux, Way::System) => (
-            vec![(place, String::new())],
-            vec![vec![s("systemctl"), s("disable"), s("--now"), s(UNIT)]],
-        ),
+        (Os::Linux, Way::System) => {
+            let mut files = vec![(place, String::new())];
+            files.extend(
+                helper_units(&binary, person)
+                    .into_iter()
+                    .map(|(path, _)| (path, String::new())),
+            );
+            (
+                files,
+                vec![
+                    vec![s("systemctl"), s("disable"), s("--now"), s(HELPER_SOCKET)],
+                    vec![s("systemctl"), s("disable"), s("--now"), s(UNIT)],
+                ],
+            )
+        }
         (Os::Macos, Way::Logon) => (
             vec![(place, String::new())],
             vec![vec![
@@ -476,7 +583,15 @@ pub fn update(os: Os, person: &Person) -> Result<Way, String> {
         let _ = run_command(&commands[0]);
         std::thread::sleep(std::time::Duration::from_secs(2));
     }
-    copy_binary(&here, &binary_path(os, way, person))?;
+    let binary = binary_path(os, way, person);
+    copy_binary(&here, &binary)?;
+    if os == Os::Linux
+        && way == Way::System
+        && let Err(error) = install_helper(&binary, person)
+    {
+        // Updated all the same: only updating it from the app is not to be had.
+        eprintln!("jackbird-service: it cannot be updated from the app: {error}");
+    }
     for command in if os == Os::Windows {
         &commands[1..]
     } else {
@@ -509,6 +624,11 @@ pub fn uninstall(os: Os, person: &Person) -> Result<Option<Way>, String> {
             vec![s("systemctl"), s("daemon-reload")]
         };
         let _ = run_command(&reload);
+    }
+    if os == Os::Linux && way == Way::System {
+        // What the helper kept: the binary before the last update, and how it went.
+        let _ = std::fs::remove_dir_all("/var/lib/jackbird-update");
+        let _ = std::fs::remove_file("/run/jackbird-update.status");
     }
     if plan.binary.exists() {
         // On Windows a binary still running cannot be removed: leave it, it is harmless.
@@ -572,16 +692,61 @@ mod tests {
         assert!(unit.contains("User=ana\n") && unit.contains("WantedBy=multi-user.target"));
         assert_eq!(
             with_system.commands[1],
-            ["systemctl", "enable", "--now", "jackbird.service"]
+            [
+                "systemctl",
+                "enable",
+                "--now",
+                "jackbird.service",
+                "jackbird-update.socket"
+            ]
         );
+        let gone = uninstall_plan(Os::Linux, Way::System, &person());
         assert_eq!(
-            uninstall_plan(Os::Linux, Way::System, &person()).commands[0],
-            ["systemctl", "disable", "--now", "jackbird.service"]
+            gone.commands,
+            [
+                ["systemctl", "disable", "--now", "jackbird-update.socket"],
+                ["systemctl", "disable", "--now", "jackbird.service"]
+            ]
         );
+        let paths = |plan: &Plan| plan.files.iter().map(|(path, _)| path.clone()).collect::<Vec<_>>();
+        assert_eq!(paths(&gone), paths(&with_system));
+        assert_eq!(at_logon.files.len(), 1);
         assert_eq!(
             control(Os::Linux, Way::Logon, &person(), false),
             ["systemctl", "--user", "stop", "jackbird.service"]
         );
+    }
+
+    #[test]
+    fn the_helper_is_the_persons_to_ask_and_roots_to_run() {
+        let odd = Person {
+            config: PathBuf::from("/home/ana/100% \"$x\"/service.json"),
+            ..person()
+        };
+        let units = helper_units(Path::new("/usr/local/lib/jackbird/jackbird-service"), &odd);
+        let (socket, unit) = (&units[0].1, &units[1].1);
+        assert!(socket.contains("SocketUser=ana\nSocketMode=0600\n"), "{socket}");
+        assert!(
+            unit.contains(
+                "ExecStart=\"/usr/local/lib/jackbird/jackbird-service\" apply-update --user \"ana\" --home \"/home/ana\" --config \"/home/ana/100%% \\\"$$x\\\"/service.json\"\n"
+            ),
+            "{unit}"
+        );
+        assert!(unit.contains("ReadWritePaths=/usr/local/lib/jackbird\n") && !unit.contains("User="));
+    }
+
+    #[test]
+    fn whose_a_service_is_is_read_from_its_unit() {
+        let odd = Person {
+            config: PathBuf::from("/home/ana/my \"music\"/service.json"),
+            ..person()
+        };
+        let binary = Path::new("/usr/local/lib/jackbird/jackbird-service");
+        assert_eq!(
+            unit_person(&systemd_unit(binary, &odd, Way::System)),
+            Some(("ana".into(), odd.config.clone()))
+        );
+        assert_eq!(unit_person(&systemd_unit(binary, &odd, Way::Logon)), None);
     }
 
     #[test]

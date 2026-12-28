@@ -14,7 +14,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 /// How long the server may take to come back with the new version (Windows' Task Scheduler
-/// waits a minute).
+/// waits a minute; its helper on Linux gives it 90 s, and as long to put the old one back), since it
+/// last said it was at it.
 pub const BACK_WITHIN_MS: f64 = 180_000.0;
 
 /// How long the update waits before its version is asked again.
@@ -199,6 +200,34 @@ struct UpdateState {
     can: Option<UpdateWay>,
     #[serde(default)]
     error: Option<String>,
+    /// The update last asked of its helper (installed with the system, on Linux).
+    #[serde(default)]
+    job: Option<Job>,
+}
+
+/// An update its helper carries out (crates/service/src/helper.rs).
+#[derive(Deserialize)]
+struct Job {
+    target: String,
+    phase: String,
+    #[serde(default)]
+    busy: bool,
+    #[serde(default)]
+    error: String,
+}
+
+impl Job {
+    /// How it ended, when not well.
+    fn problem(&self) -> Option<Text> {
+        let key = match self.phase.as_str() {
+            "failed" => "server.updateFailed",
+            "rolledBack" => "server.updateRolledBack",
+            "rollbackFailed" => "server.updateBroken",
+            "interrupted" => "server.updateLate",
+            _ => return None,
+        };
+        Some(Text::new(key).with("version", &self.target).with("why", &self.error))
+    }
 }
 
 fn answer(outcome: &Outcome) -> Option<&Value> {
@@ -347,9 +376,18 @@ impl Library {
                 None => view.usage.loaded = false,
             },
             Step::Update => {
+                let mut back = None;
                 let update = &mut view.update;
                 match parsed::<UpdateState>(&outcome) {
                     Some(state) => {
+                        let job = state
+                            .job
+                            .filter(|job| state.newer && Some(&job.target) == state.latest.as_ref());
+                        // Asked for elsewhere, or before the page was loaded: waited for here too.
+                        if let Some(job) = job.as_ref().filter(|job| job.busy && !update.busy) {
+                            update.busy = true;
+                            back = Some(job.target.clone());
+                        }
                         update.version = state.version;
                         update.latest = state.latest.unwrap_or_default();
                         update.newer = state.newer;
@@ -357,18 +395,23 @@ impl Library {
                         update.error = state
                             .error
                             .filter(|error| !error.is_empty())
-                            .map(|error| Text::plain(&error));
+                            .map(|error| Text::plain(&error))
+                            .or_else(|| job.as_ref().and_then(Job::problem));
                     }
                     None => update.error = failure(&outcome),
                 }
                 update.loaded = true;
+                if let Some(version) = back {
+                    let until = now + BACK_WITHIN_MS;
+                    self.ask_server_parts(Step::Back { version, until }, "update", None, ASK_AGAIN_MS, requests);
+                }
             }
             Step::Updating => {
                 let version = answer(&outcome).and_then(|json| json["version"].as_str().map(String::from));
                 match version {
                     Some(version) => {
                         let until = now + BACK_WITHIN_MS;
-                        self.ask_server_parts(Step::Back { version, until }, "info", None, ASK_AGAIN_MS, requests);
+                        self.ask_server_parts(Step::Back { version, until }, "update", None, ASK_AGAIN_MS, requests);
                     }
                     None => {
                         view.update.busy = false;
@@ -378,14 +421,25 @@ impl Library {
             }
             Step::Back { version, until } => {
                 // Restarting, it answers nothing for a while: asked again until it is back.
+                let job = answer(&outcome)
+                    .and_then(|json| serde_json::from_value::<Job>(json["job"].clone()).ok())
+                    .filter(|job| job.target == version);
+                let until = if job.as_ref().is_some_and(|job| job.busy) {
+                    now + BACK_WITHIN_MS
+                } else {
+                    until
+                };
                 if answer(&outcome).and_then(|json| json["version"].as_str()) == Some(version.as_str()) {
                     let update = &mut view.update;
                     update.version.clone_from(&version);
                     update.newer = false;
                     update.done = version;
                     update.busy = false;
+                } else if let Some(problem) = job.as_ref().and_then(Job::problem) {
+                    view.update.busy = false;
+                    view.update.error = Some(problem);
                 } else if now < until {
-                    self.ask_server_parts(Step::Back { version, until }, "info", None, ASK_AGAIN_MS, requests);
+                    self.ask_server_parts(Step::Back { version, until }, "update", None, ASK_AGAIN_MS, requests);
                 } else {
                     view.update.busy = false;
                     view.update.error = Some(Text::new("server.updateLate"));
