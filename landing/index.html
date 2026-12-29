@@ -4,19 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>jackbird — your library, right where it is</title>
-  <meta name="description" content="jackbird plays your MP3 and FLAC collection and fixes its tags and covers, straight in your files. In the browser, on the desktop, on a phone, or on a home server.">
+  <meta name="description" content="jackbird plays the MP3, FLAC and AAC you already have, puts their tags and covers right in the files themselves, and shares them at home from a server of your own.">
   <meta name="theme-color" content="#1f2022">
   <link rel="icon" href="./brand/jackbird-metal.svg" type="image/svg+xml">
-  <!-- The tone before the first paint: the one chosen here last time, else the system's. -->
+  <!-- The tone and the look before the first paint: those chosen here last time, else the system's tone and Deck. -->
   <script>
     try {
       const saved = localStorage.getItem("jackbird-landing-tone");
       const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
       document.documentElement.dataset.theme = dark ? "dark" : "light";
-    } catch { document.documentElement.dataset.theme = "dark"; }
+      document.documentElement.dataset.look = localStorage.getItem("jackbird-landing-look") === "colibri" ? "colibri" : "deck";
+    } catch { document.documentElement.dataset.theme = "dark"; document.documentElement.dataset.look = "deck"; }
   </script>
   <link rel="stylesheet" href="./theme/fonts.css">
   <link rel="stylesheet" href="./theme/tokens.css">
+  <link rel="stylesheet" href="./theme/colibri.css">
   <link rel="stylesheet" href="./landing.css">
   <script src="./landing.js" defer></script>
 </head>
@@ -25,9 +27,10 @@
   <header class="faceplate">
     <a class="wordmark" href="#top" data-label="Jackbird" aria-label="jackbird, top of the page">Jackbird</a>
     <nav class="nav" aria-label="Sections">
-      <a href="#features">Features</a>
+      <a href="#files">Your files</a>
+      <a href="#home">At home</a>
       <a href="#platforms">Get it</a>
-      <a href="./demo/">Demo</a>
+      <a href="./demo/" data-demo>Demo</a>
       <a href="https://github.com/jgermade/jackbird">Source</a>
     </nav>
     <!-- The tone: the system's, Silver (light) or Graphite (dark). One key is down (landing.js). -->
@@ -35,114 +38,163 @@
       <button class="key tone" type="button" role="radio" data-choice="auto" aria-checked="true" aria-label="Automatic: the system's tone" title="Automatic">
         <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" /><path class="solid" d="M8 2.5a5.5 5.5 0 0 1 0 11z" /></svg>
       </button>
-      <button class="key tone" type="button" role="radio" data-choice="light" aria-checked="false" tabindex="-1" aria-label="Silver, the light tone" title="Silver (light)">
+      <button class="key tone" type="button" role="radio" data-choice="light" aria-checked="false" tabindex="-1" aria-label="Light" title="Light">
         <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.75" /><path d="M8 1.25v1.5M8 13.25v1.5M1.25 8h1.5M13.25 8h1.5M3.25 3.25l1.05 1.05M11.7 11.7l1.05 1.05M3.25 12.75l1.05-1.05M11.7 4.3l1.05-1.05" /></svg>
       </button>
-      <button class="key tone" type="button" role="radio" data-choice="dark" aria-checked="false" tabindex="-1" aria-label="Graphite, the dark tone" title="Graphite (dark)">
+      <button class="key tone" type="button" role="radio" data-choice="dark" aria-checked="false" tabindex="-1" aria-label="Dark" title="Dark">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.25 9.6A5.6 5.6 0 1 1 6.4 2.75a4.4 4.4 0 0 0 6.85 6.85z" /></svg>
       </button>
     </div>
   </header>
 
   <main id="top">
-    <!-- The hero: the pitch at the left, the deck at the right, lit and playing. -->
     <section class="hero">
+      <h1>Your music, in your own files. For the whole house.</h1>
       <div class="pitch">
-        <p class="eyebrow"><span class="led on" aria-hidden="true"></span> MP3 · FLAC · AAC · No upload required</p>
-        <h1>Your library, <em>right where it is.</em></h1>
         <p class="lede">
-          jackbird plays your music collection and fixes its tags and covers, one track or a hundred at
-          once. Every change goes straight into your files. There is no cloud in between.
+          jackbird plays the MP3, FLAC and AAC you already have, puts their tags and covers right, and
+          shares them at home from a server of your own.
         </p>
         <div class="actions">
-          <a class="key primary" href="./demo/">
+          <a class="key primary" href="./demo/" data-demo>
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>
-            Try the demo
+            Open a folder
           </a>
-          <a class="key" href="https://github.com/jgermade/jackbird/releases/latest">
+          <a class="key" href="#platforms">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
             Download
           </a>
         </div>
-        <p class="note">The demo opens a folder of yours, and nothing leaves your computer: in Chrome, Edge, Brave or Opera on a desktop it edits its tags too; Safari and Firefox can only read it.</p>
+        <p class="note">Right in this browser: no account, nothing to install, nothing uploaded. Chrome, Edge, Brave and Opera on a computer can edit it too; Safari and Firefox only play it.</p>
       </div>
-
     </section>
 
-    <!-- The app itself, in the tone the page is in. -->
-    <section class="shot">
+    <!-- The app itself, in the tone and the look the page is in. -->
+    <section class="shot" id="looks" aria-label="jackbird, playing">
+      <!-- The look: Deck or Colibrí. It turns the page and both demos, and what plays goes on
+           (landing.js; the app listens in src/lib/preferences.ts). -->
+      <div class="looks" role="radiogroup" aria-label="Look">
+        <button class="look" type="button" role="radio" data-look-choice="deck" aria-checked="true">
+          <strong>Deck</strong><span>Keys that travel and a dot-matrix display</span>
+        </button>
+        <button class="look" type="button" role="radio" data-look-choice="colibri" aria-checked="false" tabindex="-1">
+          <strong>Colibrí</strong><span>Flat, round and quiet</span>
+        </button>
+      </div>
       <!-- The demo (./demo/?embed: both windows over one player, the sample music) in a frame of
            its size: first a capture of it, taken by the release on its own build
            (scripts/screenshots.cjs), then, on a computer, the demo itself over it once it has drawn
            (landing.js). The frame's size comes from the stylesheet, not from the capture, so it
            holds before the capture loads, or without it. The demo's window tilts to face the
-           pointer itself. -->
+           pointer itself. Of the captures, only the one in the page's tone and look is fetched. -->
       <div class="stage">
       <div class="frame">
-        <img class="only-light" src="./screenshots/embed-silver.png" alt="jackbird's library in Silver, with the sample music" width="2156" height="1448">
-        <img class="only-dark" src="./screenshots/embed-graphite.png" alt="jackbird's library in Graphite, with the sample music" width="2156" height="1448">
+        <img class="only-light only-deck" src="./screenshots/embed-silver.png" alt="jackbird's library in Deck, light, with the sample music" width="2156" height="1448" loading="lazy">
+        <img class="only-dark only-deck" src="./screenshots/embed-graphite.png" alt="jackbird's library in Deck, dark, with the sample music" width="2156" height="1448" loading="lazy">
+        <img class="only-light only-colibri" src="./screenshots/embed-colibri-silver.png" alt="jackbird's library in Colibrí, light, with the sample music" width="2156" height="1448" loading="lazy">
+        <img class="only-dark only-colibri" src="./screenshots/embed-colibri-graphite.png" alt="jackbird's library in Colibrí, dark, with the sample music" width="2156" height="1448" loading="lazy">
       </div>
       <div class="invite" role="dialog" aria-labelledby="invite-title" hidden>
         <p id="invite-title"><strong>Your own music?</strong> The demo opens a folder of yours, and nothing leaves your computer.</p>
-        <a class="key primary" href="./demo/">Open the demo</a>
+        <a class="key primary" href="./demo/" data-demo>Open the demo</a>
         <button class="key" type="button" data-close>Not now</button>
       </div>
       </div>
-      <p class="caption">Silver or Graphite: the switch at the top of this page turns both. <span>Albums, artists and covers made up.</span></p>
+      <p class="caption"><span class="on-computer">This is the app, not a picture: press play, then change its look. The song goes on.</span><span class="on-phone">The same library in either look: change it above.</span></p>
     </section>
 
-    <section class="features" id="features">
-      <h2 class="section-label">What it does</h2>
-      <div class="modules">
-        <article class="module">
-          <header><span class="led on ok"></span><span class="label">Play</span></header>
-          <h3>Your folder, laid out as albums</h3>
-          <p>Open a folder of MP3 and FLAC files and it shows your albums with their covers, discs and tracks, and plays them gaplessly from where they lie.</p>
-        </article>
-        <article class="module">
-          <header><span class="led on"></span><span class="label">Edit</span></header>
-          <h3>Tags, one track or many</h3>
-          <p>Title, artist, album, year, track numbers. Select three tracks or thirty and fix what they share in one go. It writes ID3 and Vorbis comments itself.</p>
-        </article>
-        <article class="module">
-          <header><span class="led on warn"></span><span class="label">Covers</span></header>
-          <h3>Artwork that sticks</h3>
-          <p>Drop an image on an album and it goes into every file of it, so the cover follows the music to any player.</p>
-        </article>
-        <article class="module">
-          <header><span class="led on ok"></span><span class="label">Private</span></header>
-          <h3>Nothing is uploaded</h3>
-          <p>No account, no server, no sync. The browser asks once for permission to edit the folder; your files never leave it.</p>
-        </article>
-        <article class="module">
-          <header><span class="led on"></span><span class="label">Deck</span></header>
-          <h3>Built like the gear you miss</h3>
-          <p>Keys that travel, a dot-matrix display, labels printed on the faceplate, lettering in chrome. Two tones: Silver and Graphite.</p>
-        </article>
-        <article class="module">
-          <header><span class="led on warn"></span><span class="label">Family</span></header>
-          <h3>One library for the house</h3>
-          <p>Run it as a service on a NAS or a Raspberry Pi: people, roles, sign-in by email and passkeys, and every browser at home as its front panel.</p>
-        </article>
+    <!-- Your files: what an album's song is before and after, as the app would leave it. -->
+    <section class="files-part" id="files">
+      <div class="words">
+        <h2>Put it right once, and it stays right</h2>
+        <p>Every change is written into the song itself. Copy it to another player, another computer or a car, and its title, album and cover go with it. If you leave jackbird one day, you take all of that with you.</p>
+        <ul class="plain">
+          <li><strong>One song or a hundred.</strong> Select them and change what they share in one go.</li>
+          <li><strong>Covers inside the files.</strong> Drop an image on an album and every song of it carries it.</li>
+          <li><strong>Names from the tags.</strong> Rename files by a pattern, and see each new name before it is written.</li>
+          <li><strong>Playlists other players read.</strong> They are .m3u8 files in your folder.</li>
+        </ul>
       </div>
+      <figure class="fix">
+        <table>
+          <caption>A song, before and after</caption>
+          <thead><tr><td></td><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">File</th><td>track03(1).mp3</td><td>03 - Analogue Heart.mp3</td></tr>
+            <tr><th scope="row">Title</th><td>Track 3</td><td>Analogue Heart</td></tr>
+            <tr><th scope="row">Artist</th><td>halloway, ines</td><td>Ines Halloway</td></tr>
+            <tr><th scope="row">Album</th><td class="none">none</td><td>Copper Wires</td></tr>
+            <tr><th scope="row">Year</th><td class="none">none</td><td>2021</td></tr>
+            <tr><th scope="row">Cover</th><td><span class="cover empty"></span><span class="hidden">none</span></td><td><span class="cover"></span><span class="hidden">an image</span></td></tr>
+          </tbody>
+        </table>
+        <figcaption>The sound is left as it was, byte for byte.</figcaption>
+      </figure>
     </section>
 
-    <section class="phone">
-      <!-- A capture of the demo as a phone draws it (./demo/?embed=phone), in each tone; on a
-           computer the demo itself over it once it has drawn (landing.js). -->
-      <figure class="handset">
-        <img class="only-light" src="./screenshots/embed-phone-silver.png" alt="jackbird on a phone, with the sample music" width="648" height="1102" loading="lazy">
-        <img class="only-dark" src="./screenshots/embed-phone-graphite.png" alt="jackbird on a phone, with the sample music" width="648" height="1102" loading="lazy">
+    <!-- It grows with you: a sequence, each step on top of the one before. -->
+    <section class="grow" id="grow">
+      <h2>Start with a folder. Go as far as you like.</h2>
+      <ol class="steps">
+        <li>
+          <h3>In the browser</h3>
+          <p>Open a folder and it plays, laid out as albums. There is no account to make and nothing to install.</p>
+          <a href="./demo/" data-demo>Open a folder</a>
+        </li>
+        <li>
+          <h3>On your devices</h3>
+          <p>Apps for macOS, Windows, Linux and Android. On a computer, songs can go to your DAC bit-perfect; on a phone, they play on with the screen off.</p>
+          <a href="#downloads">Download the app</a>
+        </li>
+        <li>
+          <h3>On a server at home</h3>
+          <p>One program on a NAS, a Raspberry Pi or an old computer. Everyone at home reaches the same library from a browser or the app.</p>
+          <a href="#server">Set up the server</a>
+        </li>
+      </ol>
+    </section>
+
+    <section class="home" id="home">
+      <!-- The shared queue, drawn as the app lists it: who added each song. -->
+      <figure class="queue">
+        <figcaption>Shared queue</figcaption>
+        <ol>
+          <li class="now"><span class="swatch s1"></span><span class="song"><strong>Harbour Lights</strong><span>Kestrel Lane</span></span><span class="by">added by Nora</span></li>
+          <li><span class="swatch s2"></span><span class="song"><strong>Route 9</strong><span>The Quiet Parade</span></span><span class="by">added by Leo</span></li>
+          <li><span class="swatch s3"></span><span class="song"><strong>Moss</strong><span>Orla Venn</span></span><span class="by">added by Grandpa</span></li>
+          <li><span class="swatch s4"></span><span class="song"><strong>Night Shift</strong><span>Ines Halloway</span></span><span class="by">added by Nora</span></li>
+        </ol>
       </figure>
-      <div>
-        <h2 class="section-label">In your pocket</h2>
-        <p class="statement">The same deck on a phone, with the queue playing in the background, screen off.</p>
-        <p>On Android it is an app that opens a folder on the phone and plays it natively. Everywhere else, the web app scales to the width of your hand.</p>
+      <div class="words">
+        <h2>One library, and everyone in it</h2>
+        <p>With the server, the house shares its music and one queue: anyone adds a song, and each person listens on their own device, in step with the rest. Whoever makes the queue decides who may skip.</p>
+      </div>
+      <dl class="points">
+        <div><dt>A place of one's own</dt><dd>Each person has their favourites, playlists and history, and can change a song's tags for everyone or only for themselves.</dd></div>
+        <div><dt>No passwords</dt><dd>People sign in with a code sent by email or a passkey. You choose who listens, who edits and who runs it.</dd></div>
+        <div><dt>The apps you already use</dt><dd>Symfonium, Amperfy, Feishin and others that speak OpenSubsonic can play the same library.</dd></div>
+        <div><dt>Kept safe</dt><dd>Deleted songs wait 30 days in the trash, and the catalogue is copied every night.</dd></div>
+      </dl>
+    </section>
+
+    <section class="phone" id="phone">
+      <!-- A capture of the demo as a phone draws it (./demo/?embed=phone), in each tone and look;
+           on a computer the demo itself over it once it has drawn (landing.js). -->
+      <figure class="handset">
+        <img class="only-light only-deck" src="./screenshots/embed-phone-silver.png" alt="jackbird on a phone, in Deck, with the sample music" width="648" height="1102" loading="lazy">
+        <img class="only-dark only-deck" src="./screenshots/embed-phone-graphite.png" alt="jackbird on a phone, in Deck, with the sample music" width="648" height="1102" loading="lazy">
+        <img class="only-light only-colibri" src="./screenshots/embed-phone-colibri-silver.png" alt="jackbird on a phone, in Colibrí, with the sample music" width="648" height="1102" loading="lazy">
+        <img class="only-dark only-colibri" src="./screenshots/embed-phone-colibri-graphite.png" alt="jackbird on a phone, in Colibrí, with the sample music" width="648" height="1102" loading="lazy">
+      </figure>
+      <div class="words">
+        <h2>In your pocket, old or new</h2>
+        <p>On Android, jackbird is an app: it plays the phone's own folders and your server's library, with the screen off too. On an iPhone, open your server in the browser.</p>
+        <p>And if there is still an iPod in a drawer, plug it into your computer: the desktop app sends songs to it, with their covers.</p>
       </div>
     </section>
 
     <section class="platforms" id="platforms">
-      <h2 class="section-label">Get it</h2>
+      <h2>Get jackbird</h2>
       <!-- Two tabs: the app for each device (the one this browser runs on first; the links come
            from the latest release, landing.js), and how to install the server. -->
       <div class="tabs" role="tablist" aria-label="Get it">
@@ -177,7 +229,7 @@
             <strong>Android phone</strong>
             <span class="file">.apk</span>
           </a>
-          <a class="download" data-os="browser" href="./demo/">
+          <a class="download" data-os="browser" href="./demo/" data-demo>
             <span class="label"><svg class="glyph" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM2 10h16M10 2c2.2 2.2 3.2 5 3.2 8s-1 5.8-3.2 8c-2.2-2.2-3.2-5-3.2-8s1-5.8 3.2-8z"/></svg>Browser</span>
             <strong>Try it now</strong>
             <span class="file">Chromium-based browsers on a desktop. No install.</span>
@@ -230,8 +282,9 @@
     <div class="stripes"><span></span><span></span><span></span></div>
     <p>
       <span class="wordmark small" data-label="Jackbird">Jackbird</span>
-      Open source, on <a href="https://github.com/jgermade/jackbird">GitHub</a>. Drawn with
-      <a href="./theme/default/">Deck</a>, its design system.
+      Your library, right where it is. Free software under the GPL, on
+      <a href="https://github.com/jgermade/jackbird">GitHub</a>. Its design systems:
+      <a href="./theme/default/">Deck</a> and <a href="./theme/colibri/">Colibrí</a>.
     </p>
   </footer>
 </body>

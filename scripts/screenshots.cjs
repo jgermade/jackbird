@@ -12,7 +12,7 @@
 // Among them, the faceplate's deck and the compact player's card (in the page, the floating
 // window's API removed), in both tones, for the landing page's hero.
 //
-// And the demo as the landing page embeds it (`?embed`, `?embed=phone`), in both tones, at the
+// And the demo as the landing page embeds it (`?embed`, `?embed=phone`), in both looks and tones, at the
 // iframes' own size, see-through round the windows: the landing page shows it until the demo
 // itself has drawn over it, so the two match (embed-*.png). The sample music is served from
 // `samples/`, which a build does not hold. `JACKBIRD_SHOTS=embed` takes these alone (no ffmpeg).
@@ -229,7 +229,7 @@ const EMBEDS = [
  * landing page (src/lib/mirror.ts), so its page holds the windows too, and it is captured once it
  * shows their track. The phone's clock is fixed at 9:41.
  */
-async function captureEmbed(browser, embed, tone) {
+async function captureEmbed(browser, embed, tone, look) {
   const windows = EMBEDS[0];
   const phone = embed.kind === "phone";
   const page = await browser.newPage({
@@ -247,7 +247,7 @@ async function captureEmbed(browser, embed, tone) {
   });
   const host = new URL("__embed-host.html", app).href;
   const frame = ({ kind, width, height }) =>
-    `<iframe id="${kind || "windows"}" src="./?embed${kind ? `=${kind}` : ""}&lang=en&tone=${tone === "graphite" ? "dark" : "light"}" style="display:block;width:${width}px;height:${height}px;border:0;background:transparent"></iframe>`;
+    `<iframe id="${kind || "windows"}" src="./?embed${kind ? `=${kind}` : ""}&lang=en&look=${look}&tone=${tone === "graphite" ? "dark" : "light"}" style="display:block;width:${width}px;height:${height}px;border:0;background:transparent"></iframe>`;
   await page.route(host, (route) =>
     route.fulfill({
       contentType: "text/html",
@@ -258,18 +258,21 @@ async function captureEmbed(browser, embed, tone) {
   await page.goto(host);
   await page.waitForSelector(`body[data-drawn="${phone ? 2 : 1}"]`, { state: "attached", timeout: 60000 });
   if (phone) {
-    // Its rows show the track queued (playing or paused) once it follows the windows.
-    await page.frameLocator("#phone").locator(".row.playing").first().waitFor({ timeout: 30000 });
+    // Its rows show the track queued (playing or paused) once it follows the windows: Colibrí's in
+    // the album behind the list in view.
+    await page.frameLocator("#phone").locator(".row.playing, .track-row.playing").first().waitFor({ state: "attached", timeout: 30000 });
     await page.waitForTimeout(300);
   }
-  await page.locator(`#${embed.kind || "windows"}`).screenshot({ path: path.join(out, `${embed.name}-${tone}.png`), omitBackground: true });
-  console.log(`${embed.name} in ${tone}`);
+  await page.locator(`#${embed.kind || "windows"}`).screenshot({ path: path.join(out, `${embed.name}-${look === "colibri" ? "colibri-" : ""}${tone}.png`), omitBackground: true });
+  console.log(`${embed.name} in ${look}, ${tone}`);
   await page.close();
 }
 
 async function captureEmbeds(browser) {
   for (const embed of EMBEDS) {
-    for (const tone of ["silver", "graphite"]) await captureEmbed(browser, embed, tone);
+    for (const look of ["deck", "colibri"]) {
+      for (const tone of ["silver", "graphite"]) await captureEmbed(browser, embed, tone, look);
+    }
   }
 }
 

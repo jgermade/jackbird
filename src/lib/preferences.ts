@@ -108,12 +108,14 @@ function apply(): void {
 apply();
 preferences.$onAny(apply);
 
-// The landing page turns its tone, and the embedded app's with it (saved nowhere).
+// The landing page turns its tone and its look, and the embedded app's with them (saved nowhere):
+// what plays goes on playing.
 if (isEmbed) {
   window.addEventListener("message", (event) => {
-    const data = event.data as { type?: string; tone?: string } | null;
-    if (event.origin !== location.origin || data?.type !== "jackbird:tone") return;
-    if (data.tone === "light" || data.tone === "dark") preferences.theme = data.tone;
+    const data = event.data as { type?: string; tone?: string; look?: string } | null;
+    if (event.origin !== location.origin) return;
+    if (data?.type === "jackbird:tone" && (data.tone === "light" || data.tone === "dark")) preferences.theme = data.tone;
+    if (data?.type === "jackbird:look" && (data.look === "deck" || data.look === "colibri")) preferences.look = data.look;
   });
 }
 

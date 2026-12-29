@@ -1,5 +1,5 @@
-// The landing's few moving parts: the tone's selector (the system's, Silver or Graphite,
-// remembered; the page's screenshots follow it) and the tab's icon lit like the display, as in the
+// The landing's few moving parts: the tone's selector (the system's, light or dark, remembered),
+// the look's (Deck or Colibrí: the page, its screenshots and the embedded apps follow both) and the tab's icon lit like the display, as in the
 // app (src/lib/favicon.ts).
 
 const root = document.documentElement;
@@ -49,6 +49,51 @@ for (const key of toneKeys) {
     const next = toneKeys[(toneKeys.indexOf(key) + step + toneKeys.length) % toneKeys.length];
     chooseTone(next.dataset.choice);
     next.focus();
+  });
+}
+
+// ---- the look -----------------------------------------------------------------------------
+
+const LOOK_KEY = "jackbird-landing-look";
+/** Where the app keeps its own look (src/lib/storage.ts): the demo is of this same origin. */
+const APP_LOOK_KEY = "jackbird.look";
+const lookKeys = [...document.querySelectorAll("[data-look-choice]")];
+
+function showLook() {
+  for (const key of lookKeys) {
+    const on = key.dataset.lookChoice === root.dataset.look;
+    key.setAttribute("aria-checked", String(on));
+    key.tabIndex = on ? 0 : -1;
+  }
+  drawFavicon();
+}
+
+/** Takes a look: kept, the page turned to it, the embedded apps told (what plays goes on). */
+function chooseLook(look) {
+  try { localStorage.setItem(LOOK_KEY, look); } catch {}
+  root.dataset.look = look;
+  showLook();
+  tellLook();
+}
+
+for (const key of lookKeys) {
+  key.addEventListener("click", () => chooseLook(key.dataset.lookChoice));
+  key.addEventListener("keydown", (event) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const next = lookKeys[(lookKeys.indexOf(key) + step + lookKeys.length) % lookKeys.length];
+    chooseLook(next.dataset.lookChoice);
+    next.focus();
+  });
+}
+
+// The demo opens in the look chosen here, unless one is kept there already.
+for (const link of document.querySelectorAll("[data-demo]")) {
+  link.addEventListener("click", () => {
+    try {
+      if (root.dataset.look === "colibri" && !localStorage.getItem(APP_LOOK_KEY)) localStorage.setItem(APP_LOOK_KEY, "colibri");
+    } catch {}
   });
 }
 
@@ -102,6 +147,7 @@ systemDark.addEventListener("change", () => {
 });
 
 showTone();
+showLook();
 
 // ---- get it: the tabs ---------------------------------------------------------------------
 
@@ -127,7 +173,21 @@ for (const tab of tabs) {
     event.preventDefault();
   });
 }
-if (location.hash === "#server") showTab(tabs[1]);
+// A link to a tab's panel (#downloads, #server) opens it, then goes to it: a hidden one has no place.
+function followHash() {
+  const tab = tabs.find((one) => `#${one.getAttribute("aria-controls")}` === location.hash);
+  if (!tab) return;
+  showTab(tab);
+  document.getElementById("platforms").scrollIntoView();
+}
+window.addEventListener("hashchange", followHash);
+followHash();
+// The same link pressed again, its hash already in the address.
+for (const link of document.querySelectorAll('a[href="#downloads"], a[href="#server"]')) {
+  link.addEventListener("click", () => {
+    if (link.hash === location.hash) followHash();
+  });
+}
 
 // ---- get it: this device's download, and the latest release's files -------------------------
 
@@ -192,6 +252,11 @@ function tellTone() {
   for (const live of lives) live.contentWindow?.postMessage({ type: "jackbird:tone", tone: root.dataset.theme === "dark" ? "dark" : "light" }, location.origin);
 }
 
+/** The look, to the embedded apps. */
+function tellLook() {
+  for (const live of lives) live.contentWindow?.postMessage({ type: "jackbird:look", look: root.dataset.look }, location.origin);
+}
+
 /**
  * The app itself in `into` (within `place`), over its captures: hidden, and they shown, until it says
  * it has drawn its music (`jackbird:drawn`, src/main.ts); a page loaded but drawing slowly shows
@@ -203,8 +268,13 @@ function embedApp(place, into, kind, title) {
   live.className = "live";
   live.title = title;
   live.allow = "autoplay";
-  live.src = `./demo/?embed${kind ? `=${kind}` : ""}&lang=en&tone=${root.dataset.theme === "dark" ? "dark" : "light"}`;
-  const show = () => place.classList.add("live-on");
+  live.src = `./demo/?embed${kind ? `=${kind}` : ""}&lang=en&look=${root.dataset.look}&tone=${root.dataset.theme === "dark" ? "dark" : "light"}`;
+  const show = () => {
+    // Chosen while it loaded, before it listened.
+    tellTone();
+    tellLook();
+    place.classList.add("live-on");
+  };
   window.addEventListener("message", (event) => {
     if (event.origin === location.origin && event.source === live.contentWindow && event.data?.type === "jackbird:drawn") show();
   });

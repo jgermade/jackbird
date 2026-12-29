@@ -1,6 +1,6 @@
 // Puts the landing page together in a folder, for GitHub Pages (deploy.yml) or to look at locally:
 // the page (landing/), and what it borrows from the app without copying it in the repository: the
-// Deck theme's tokens and fonts, the logo and the screenshots.
+// themes' tokens (Deck's, and Colibrí's over them) and fonts, the logo and the screenshots.
 //
 //   node scripts/build-landing.mjs [out]      (default: .tmp/landing)
 //
@@ -17,6 +17,7 @@ const out = resolve(process.argv[2] ?? join(repo, ".tmp/landing"));
 const copies = [
   ["landing", "."],
   ["theme/default/tokens.css", "theme/tokens.css"],
+  ["theme/colibri/tokens.css", "theme/colibri.css"],
   ["theme/default/fonts.css", "theme/fonts.css"],
   ["theme/default/fonts", "theme/fonts"],
   ["src/assets/brand/jackbird-metal.svg", "brand/jackbird-metal.svg"],
