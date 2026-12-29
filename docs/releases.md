@@ -95,7 +95,8 @@ It builds nothing. It downloads the `jackbird-vX.Y.Z-pages.zip` attached to that
 released, and deploying an older tag rolls the whole site back to it. The site holds:
 
 - **The landing page**, at the root (<https://jgermade.github.io/jackbird/>): `landing/`, with the
-  Deck theme's tokens and fonts, the logo, and the screenshots taken on that release's build. To
+  themes' tokens (Deck's and Colibrí's: the page turns to the look chosen on it, with the demos in
+  it) and fonts, the logo, and the screenshots taken on that release's build. To
   look at it locally, run `node scripts/build-landing.mjs` and serve `.tmp/landing/` (with the
   screenshots in `docs/screenshots/`, made by `node scripts/screenshots.cjs` against the dev
   server).
