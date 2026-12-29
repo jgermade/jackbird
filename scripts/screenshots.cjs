@@ -164,7 +164,7 @@ function listFiles(dir, base = dir) {
 // ---- the app --------------------------------------------------------------------------------
 
 /** A page of the app whose folder picker returns the made-up library, copied into its OPFS. */
-async function openApp(browser, { tone, ...options }) {
+async function openApp(browser, { tone, look = "", ...options }) {
   const page = await browser.newPage(options);
   page.on("pageerror", (error) => console.error("page error:", error.message));
   const files = listFiles(library);
@@ -172,7 +172,8 @@ async function openApp(browser, { tone, ...options }) {
     const relative = decodeURIComponent(new URL(route.request().url()).pathname.replace(/^.*\/__library\//, ""));
     route.fulfill({ body: fs.readFileSync(path.join(library, relative)), contentType: "audio/mpeg" });
   });
-  await page.addInitScript(({ files, tone }) => {
+  await page.addInitScript(({ files, tone, look }) => {
+    if (look) localStorage.setItem("jackbird.look", look);
     localStorage.setItem("mp3-manager.theme", tone);
     localStorage.setItem("mp3-manager.language", "en");
     // The compact player in the page itself (not a floating window), so it can be captured.
@@ -192,14 +193,15 @@ async function openApp(browser, { tone, ...options }) {
       }
       return music;
     };
-  }, { files, tone });
+  }, { files, tone, look });
   await page.goto(app);
-  await page.waitForSelector(".wordmark, .faceplate");
+  // Colibrí's welcome has no faceplate: its key is waited for below.
+  if (look !== "colibri") await page.waitForSelector(".wordmark, .faceplate");
   // The key, by its role: the display's marquee says "choose a folder" too, and runs.
   await page.getByRole("button", { name: /choose a folder/i }).first().click();
   // Its albums listed in the library (Albums by artist, the first view, shows the artists as a grid
   // in Details since 2026-12-17).
-  const albums = page.getByRole("button", { name: "Albums", exact: true }).first();
+  const albums = page.getByRole(look === "colibri" ? "tab" : "button", { name: "Albums", exact: true }).first();
   await albums.waitFor({ timeout: 60000 });
   await albums.click();
   await page.getByText("Night Bus Atlas").first().waitFor({ timeout: 60000 });
@@ -336,6 +338,16 @@ async function main() {
     console.log("compact player in", name);
     await page.close();
   }
+
+  // Colibrí, over the same library.
+  const colibri = await openApp(browser, { tone: "light", look: "colibri", ...desktop });
+  await colibri.getByText("Low Tide Radio").first().click();
+  await colibri.waitForTimeout(800);
+  await colibri.locator(".track-row", { hasText: "Salt in the Static" }).first().click();
+  await colibri.waitForTimeout(5000);
+  await colibri.screenshot({ path: path.join(out, "library-colibri.png") });
+  await colibri.close();
+  console.log("library in Colibrí");
 
   const phone = await openApp(browser, { tone: "light", viewport: { width: 390, height: 664 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await phone.getByText("Copper Wires").first().click().catch(() => undefined);

@@ -1,8 +1,8 @@
 // The demo's sample music: tracks served beside the app (`samples/`, with an `index.json`; on GitHub
 // Pages and from the dev server, never in a release's build or the apps), copied into the page's
 // origin-private file system and opened from there as a browser folder, so the app reads, plays and
-// edits them as any folder of the person's. A track already there is kept, edits and all; one
-// missing is fetched. See RECORD/2026-11-12.landing-page.WIP.md (2026-11-13 05:00).
+// edits them as any folder of the person's. A track already there is kept, edits and all, unless it
+// is an older copy as it was served (the index's `replaces`: its size then); one missing is fetched. See RECORD/2026-11-12.landing-page.WIP.md (2026-11-13 05:00).
 //
 // The folder opens at once, with every track the index names: the downloads run in the background,
 // one after another. Until a track is in, its row waits for its tags (`inspect()` waits for its download),
@@ -11,7 +11,7 @@
 // RECORD/2026-11-03.deck-design-system.WIP.md (2026-11-13 14:10).
 
 import { FSAAdapter, type WalkedFile } from "@cloudauthn/vfs-sync";
-import { parseSampleList, type SampleList } from "../../helpers/samples";
+import { parseSampleList, replacedSizes, type SampleList } from "../../helpers/samples";
 import type { MediaHandle, RootSource } from "../../types";
 import { browserSource } from "./browser";
 
@@ -23,7 +23,9 @@ export async function sampleList(): Promise<SampleList | null> {
   try {
     const response = await fetch(`${BASE}index.json`, { cache: "no-cache" });
     if (!response.ok || !/json/.test(response.headers.get("content-type") ?? "")) return null;
-    return parseSampleList(await response.json());
+    const index: unknown = await response.json();
+    const list = parseSampleList(index);
+    return list && { ...list, replaces: replacedSizes(index) };
   } catch {
     return null;
   }
@@ -31,13 +33,16 @@ export async function sampleList(): Promise<SampleList | null> {
 
 const servedUrl = (name: string): string => new URL(BASE + encodeURIComponent(name), document.baseURI).href;
 
-/** Copies one track into the folder, unless it is there already (a file left empty by an interrupted copy is not). */
-async function fetchInto(folder: FileSystemDirectoryHandle, name: string): Promise<void> {
+/**
+ * Copies one track into the folder, unless it is there already: a file left empty by an interrupted
+ * copy is not, nor one of a size the track was served with before (`older`).
+ */
+async function fetchInto(folder: FileSystemDirectoryHandle, name: string, older: number[]): Promise<void> {
   const there = await folder
     .getFileHandle(name)
     .then((handle) => handle.getFile())
     .then(
-      (file) => file.size > 0,
+      (file) => file.size > 0 && !older.includes(file.size),
       () => false
     );
   if (there) return;
@@ -55,10 +60,10 @@ async function fetchInto(folder: FileSystemDirectoryHandle, name: string): Promi
  * Lock per track, the second waits, then finds it there and keeps it. A browser without Web Locks
  * copies as before.
  */
-async function fetchIntoAlone(folder: FileSystemDirectoryHandle, label: string, name: string): Promise<void> {
+async function fetchIntoAlone(folder: FileSystemDirectoryHandle, label: string, name: string, older: number[]): Promise<void> {
   const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
-  if (!locks) return fetchInto(folder, name);
-  await locks.request(`jackbird-sample:${label}/${name}`, () => fetchInto(folder, name));
+  if (!locks) return fetchInto(folder, name, older);
+  await locks.request(`jackbird-sample:${label}/${name}`, () => fetchInto(folder, name, older));
 }
 
 /** The sample music as a folder: opened at once, its tracks copied into the page's private storage meanwhile. */
@@ -73,7 +78,7 @@ export async function openSampleSource(list: SampleList): Promise<RootSource> {
   let queue: Promise<unknown> = Promise.resolve();
   const downloads = new Map(
     list.files.map((name) => {
-      const done = queue.then(() => fetchIntoAlone(folder, list.label, name)).then(() => {
+      const done = queue.then(() => fetchIntoAlone(folder, list.label, name, list.replaces?.[name] ?? [])).then(() => {
         ready.add(name);
       });
       queue = done.catch(() => undefined);
