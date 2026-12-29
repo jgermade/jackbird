@@ -6,5 +6,12 @@
     "Against the Hourglass.mp3",
     "Kuroi Shin Kikan.mp3",
     "The Bench at the Fountain.mp3"
-  ]
+  ],
+  "replaces": {
+    "Jacket in the Car.mp3": [4706665],
+    "Monologue of a Trapped Beast.mp3": [3983089],
+    "Against the Hourglass.mp3": [4337929],
+    "Kuroi Shin Kikan.mp3": [4300308],
+    "The Bench at the Fountain.mp3": [3840144]
+  }
 }
