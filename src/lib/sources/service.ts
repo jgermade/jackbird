@@ -373,11 +373,11 @@ export const librarySuggestions = (path: string, shelf?: number): Promise<Librar
 export type ImportReport = { added: number; existing: number; suggested: number; unreadable: [string, string][] };
 export type ImportState = { running: boolean; name: string; done: number; total: number; report: ImportReport | null; error: string | null };
 
-/** Starts importing a folder of the service's machine (owners). */
-export const importFolder = (path: string): Promise<ImportState> => json<ImportState>("library/import", post({ path }));
+/** Starts importing a folder of `client`'s machine (owners). */
+export const importFolder = (path: string, client: ServiceClient): Promise<ImportState> => client.json<ImportState>("library/import", post({ path }));
 
-/** The import under way, or the last one. */
-export const importState = (): Promise<ImportState> => json<ImportState>("library/import");
+/** The import under way on `client`, or the last one. */
+export const importState = (client: ServiceClient): Promise<ImportState> => client.json<ImportState>("library/import");
 
 /** What became of an uploaded file. */
 export type Uploaded = { result: "added" | "existing" | "suggested" | "unreadable"; path?: string; why?: string };
@@ -423,8 +423,8 @@ export async function uploadAnswer(status: number, body: string, client: Service
   return (await response.json()) as Uploaded;
 }
 
-/** The addresses the server spoken to now listens on in its home network (none while that is off). */
-export const homeAddresses = (): Promise<string[]> => json<{ addresses: string[] }>("network").then((answer) => answer.addresses);
+/** The addresses `client`'s server listens on in its home network (none while that is off). */
+export const homeAddresses = (client: ServiceClient): Promise<string[]> => client.json<{ addresses: string[] }>("network").then((answer) => answer.addresses);
 
 /** Which jackbird answers at `address`, within `ms`: its instance's id; null if none does. */
 export async function instanceAt(address: string, ms = 1500): Promise<string | null> {

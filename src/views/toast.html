@@ -20,6 +20,15 @@
   const { putAway } = await import("../lib/background")
   const { drops, dropShare } = await import("../lib/dropping")
   const { ipods, ipodStepSaid } = await import("../lib/ipod")
+  const { importShare, importing } = await import("../lib/importing")
+  type Going = { id: "ipod" | "drop" | "import"; text: string; percent: number | null }
+  const goings = (): Going[] => {
+    const all: Going[] = []
+    if (putAway.ipod && ipods.busy && ipods.dialog) all.push({ id: "ipod", text: ipodStepSaid(), percent: ipods.progress?.percent ?? null })
+    if (putAway.drop && drops.busy) all.push({ id: "drop", text: t("copy.going", { name: drops.target?.label ?? "", done: drops.done, total: drops.songs.data.length }), percent: dropShare() })
+    if (putAway.import && importing.busy) all.push({ id: "import", text: t("copy.going", { name: importing.into, done: importing.done, total: importing.total }), percent: importShare() })
+    return all
+  }
   // The last renaming can be undone from its own notice (lib/rename.ts): its Undo key, beside its ×.
   const { renaming, undoRenaming } = await import("../lib/rename")
   const undoable = (message: string | null): boolean => renaming.undo > 0 && !!message && message === renaming.undoNotice
@@ -37,13 +46,9 @@
 </script>
 
 <div class="toasts" :class="place === 'top' ? 'at-top' : 'at-bottom'">
-  <button :if="putAway.ipod && ipods.busy && ipods.dialog" type="button" class="toast copy" :title="t('copy.show')" @click="putAway.ipod = false">
-    <span class="copy-head"><span class="copy-text">{{ ipodStepSaid() }}</span><span :if="ipods.progress" class="copy-share">{{ ipods.progress.percent }} %</span></span>
-    <span :if="ipods.progress" class="copy-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="ipods.progress.percent" :aria-label="t('ipod.progress')"><span class="copy-fill" :style="`width: ${ipods.progress.percent}%`"></span></span>
-  </button>
-  <button :if="putAway.drop && drops.busy" type="button" class="toast copy" :title="t('copy.show')" @click="putAway.drop = false">
-    <span class="copy-head"><span class="copy-text">{{ t("copy.going", { name: drops.target?.label ?? "", done: drops.done, total: drops.songs.data.length }) }}</span><span class="copy-share">{{ dropShare() }} %</span></span>
-    <span class="copy-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="dropShare()" :aria-label="t('drop.progress')"><span class="copy-fill" :style="`width: ${dropShare()}%`"></span></span>
+  <button :each="copy in goings()" :key="copy.id" type="button" class="toast copy" :title="t('copy.show')" @click="putAway[copy.id] = false">
+    <span class="copy-head"><span class="copy-text">{{ copy.text }}</span><span :if="copy.percent !== null" class="copy-share">{{ copy.percent }} %</span></span>
+    <span :if="copy.percent !== null" class="copy-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="copy.percent" :aria-label="t('drop.progress')"><span class="copy-fill" :style="`width: ${copy.percent}%`"></span></span>
   </button>
   <p :if="library.restoring" class="toast notice" role="status"><Reel :size="14" /> {{ t("library.restoring") }}</p>
   <p :if="library.errorMessage" class="toast notice bad" role="alert"><span class="notice-text">{{ library.errorMessage }}</span><button :if="undoable(library.errorMessage)" type="button" class="undo" :disabled="library.saving" @click="undoRenaming()">{{ t("rename.undo") }}</button><button type="button" class="dismiss" :aria-label="t('library.dismiss')" :title="t('library.dismiss')" @click="library.errorMessage = null"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7" /></svg></button></p>
