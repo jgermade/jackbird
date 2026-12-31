@@ -1,8 +1,8 @@
 // The iPod in the app (the panel, RECORD/2026-11-14.ipod-sync.WIP.md): the iPods plugged in, one
 // opened as a root (lib/sources/ipod.ts), and songs sent to it from the app's folders or taken off
 // it, each asked first in views/ipod-dialog.html. The desktop app reaches the iPod's disk and USB
-// through its commands (src-tauri/src/ipod.rs). A browser that can write a folder sends to an iPod
-// opened in it, one with an `iTunesDB` (RECORD/2026-12-23.ipod-web-writing.WIP.md, B3).
+// through its commands (src-tauri/src/ipod.rs). A browser that can write a folder does both on an iPod
+// opened in it (RECORD/2026-12-23.ipod-web-writing.WIP.md, B3 to B5).
 
 import { showToast } from "./toast";
 import { $reactive, $toRaw } from "jq79";
@@ -17,7 +17,9 @@ import { closeRoot, hydrateRoot } from "./roots";
 import { act } from "./ui-engine/library";
 import { libraryShownFor, loadIpodInfo, preferredLibrary } from "./ipod-info";
 import type { IpodInfo } from "./sources/ipod";
-import type { SongFile, WebWriting } from "./sources/ipod-web-send";
+import type { LibrarySqlite } from "./ipod-db/library";
+import type { IpodSend } from "./ipod-db/send";
+import type { SongFile, WebWriting, WritableDrive } from "./sources/ipod-web-send";
 import { readStored, STORAGE_KEYS, writeStored } from "./storage";
 
 /** What the iPod dialog asks. */
@@ -348,32 +350,60 @@ async function songFile(rootId: string, path: string): Promise<SongFile> {
 /** Holds the page while songs are written: leaving it is asked about. */
 const holdPage = (event: BeforeUnloadEvent): void => event.preventDefault();
 
-/** Sends songs to an iPod opened in a browser, and reads it again (B3). Gives how many went, and how many with their cover. */
-async function sendInBrowser(root: RootWorkspace, files: SendCandidate[]): Promise<{ count: number; covers: number }> {
+/** What writing to an iPod opened in a browser goes through: its drive, the send module, and SQLite for a nano. */
+type WebWriter = [drive: WritableDrive, send: IpodSend, loadSqlite: () => Promise<LibrarySqlite>];
+
+/** Writes to an iPod opened in a browser: the permission asked for, and the page held until `run` is done. */
+async function writeInBrowser<T>(root: RootWorkspace, run: (writer: WebWriter) => Promise<T>): Promise<T> {
   const handle = root.source.ipod?.handle;
   if (!handle) throw new Error(t("ipod.sheet.webReadOnly"));
   // First of all: the browser asks for it only straight from the click.
   const { FSAAdapter } = await import("@cloudauthn/vfs-sync");
   if (!(await FSAAdapter.fromHandle(handle).ensurePermission())) throw new Error(t("ipod.webRefused"));
-  const [{ handleWritableDrive, sendToWebIpod }, { load }, { loadLibrarySqlite }] = await Promise.all([import("./sources/ipod-web-send"), import("./ipod-db/send"), import("./ipod-db/library")]);
+  const [{ handleWritableDrive }, { load }, { loadLibrarySqlite }] = await Promise.all([import("./sources/ipod-web-send"), import("./ipod-db/send"), import("./ipod-db/library")]);
   addEventListener("beforeunload", holdPage);
   try {
-    const songs: SongFile[] = [];
-    for (const song of files) songs.push(await songFile(song.root, song.path));
-    const { sent } = await sendToWebIpod(handleWritableDrive(handle), await load(), songs, loadLibrarySqlite);
-    return { count: sent.length, covers: sent.filter((one) => one.cover).length };
+    return await run([handleWritableDrive(handle), await load(), loadLibrarySqlite]);
   } finally {
     removeEventListener("beforeunload", holdPage);
   }
 }
 
-/** Reads an iPod opened in a browser again, after a send. */
+/** Sends songs to an iPod opened in a browser (B3). Gives how many went, and how many with their cover. */
+const sendInBrowser = (root: RootWorkspace, files: SendCandidate[]): Promise<{ count: number; covers: number }> =>
+  writeInBrowser(root, async ([drive, send, loadSqlite]) => {
+    const { sendToWebIpod } = await import("./sources/ipod-web-send");
+    const songs: SongFile[] = [];
+    for (const song of files) songs.push(await songFile(song.root, song.path));
+    const { sent } = await sendToWebIpod(drive, send, songs, loadSqlite);
+    return { count: sent.length, covers: sent.filter((one) => one.cover).length };
+  });
+
+/** Takes songs off an iPod opened in a browser (B5). Gives how many. */
+const removeInBrowser = (root: RootWorkspace, paths: string[]): Promise<number> =>
+  writeInBrowser(root, async ([drive, send, loadSqlite]) => {
+    const { removeFromWebIpod } = await import("./sources/ipod-web-send");
+    const pids: string[] = [];
+    for (const path of paths) {
+      const pid = await root.source.ipod?.pidOf(path);
+      if (!pid) throw new Error(t("ipod.songGone", { name: path }));
+      pids.push(pid);
+    }
+    return (await removeFromWebIpod(drive, send, pids, loadSqlite)).removed.length;
+  });
+
+/** Reads an iPod opened in a browser again, after a send or a removal. */
 async function reloadWebIpod(root: RootWorkspace): Promise<void> {
   const handle = root.source.ipod?.handle;
   if (!handle) return;
-  const { reopenWebIpod } = await import("./sources/ipod-web");
-  await hydrateRoot(await reopenWebIpod(handle), { rootId: root.id, rootLabel: root.label, setActive: false });
-  void loadIpodInfo(root.id, true);
+  try {
+    const { reopenWebIpod } = await import("./sources/ipod-web");
+    await hydrateRoot(await reopenWebIpod(handle), { rootId: root.id, rootLabel: root.label, setActive: false });
+    void loadIpodInfo(root.id, true);
+  } catch (error) {
+    // The iPod was written: a failure to read it again is not the send's, or the removal's.
+    library.errorMessage = error instanceof Error ? error.message : String(error);
+  }
 }
 
 /** Sends what the dialog lists. */
@@ -395,10 +425,7 @@ export async function confirmSend(): Promise<void> {
       ipods.done = `${tn("ipod.sent", count, { covers })} ${t("ipod.sheet.ejectWeb")}`;
       library.infoMessage = ipods.done;
       ipods.dialog = null;
-      // They are on the iPod: a failure to read it again is not the send's.
-      await reloadWebIpod(web).catch((error: unknown) => {
-        library.errorMessage = error instanceof Error ? error.message : String(error);
-      });
+      await reloadWebIpod(web);
       return;
     }
     const { sendFiles, sendToRockbox } = await import("./sources/ipod");
@@ -426,6 +453,9 @@ export async function confirmSend(): Promise<void> {
   }
 }
 
+/** Whether songs can be taken off an iPod opened in a browser (the desktop app's say so themselves: `ipodApple`). */
+export const canRemoveInBrowser = (root: RootWorkspace | null): boolean => !!root && webTargets().some((one) => one.path === root.id);
+
 /** Asks before taking songs of an iPod's root off it. */
 export function askRemove(rootId: string, trackIds: string[]): void {
   const root = $toRaw(library).roots.find((one) => one.id === rootId);
@@ -450,6 +480,16 @@ export async function confirmRemove(): Promise<void> {
   ipods.busy = true;
   ipods.error = "";
   try {
+    if (ipod.web) {
+      const removed = await removeInBrowser(root, dialog.paths);
+      ipods.done = `${tn("ipod.removed", removed)} ${t("ipod.sheet.ejectWeb")}`;
+      library.infoMessage = ipods.done;
+      ipods.dialog = null;
+      act({ type: "tracksGone", root: root.id, tracks: [...dialog.paths] });
+      // Its source listed the songs once, when it was opened.
+      await reloadWebIpod(root);
+      return;
+    }
     const pids = (await Promise.all(dialog.paths.map((path) => ipod.pidOf(path)))).filter((pid): pid is string => !!pid);
     const { removePids } = await import("./sources/ipod");
     const removed = await removePids(ipod.path, pids);

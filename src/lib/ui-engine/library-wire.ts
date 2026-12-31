@@ -842,7 +842,7 @@ export type MenuFor =
   | { type: "shown"; artist?: string | null };
 
 /** What only the interface knows yet, given with the menu. */
-export type MenuFacts = { sendToIpod?: boolean; sharedQueue?: boolean };
+export type MenuFacts = { sendToIpod?: boolean; removeFromIpod?: boolean; sharedQueue?: boolean };
 
 /** An item of a menu: its glyph and row are the interface's, by its id. */
 export type MenuItem = {

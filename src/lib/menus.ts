@@ -12,7 +12,7 @@ import { $toRaw } from "jq79";
 import { adopt } from "./adopting";
 import { editArtistPicture } from "./artists";
 import { tellIpods } from "./dropping";
-import { askRemove, askSend, canSendFrom } from "./ipod";
+import { askRemove, askSend, canRemoveInBrowser, canSendFrom } from "./ipod";
 import { library } from "./library";
 import { Opaque } from "./opaque";
 import { addToShared, mayAddToShared } from "./shared-queue";
@@ -71,7 +71,7 @@ const GROUPS: Record<string, string> = { next: "queue", queue: "queue", album: "
 export function openMenu(target: MenuFor): void {
   // Nothing of the menu before shows meanwhile (the desktop app's engine answers a moment later).
   menu.items = new Opaque([]);
-  act({ type: "openMenu", target, facts: { sendToIpod: canSendFrom(activeRoot.value.data), sharedQueue: mayAddToShared() } });
+  act({ type: "openMenu", target, facts: { sendToIpod: canSendFrom(activeRoot.value.data), removeFromIpod: canRemoveInBrowser(activeRoot.value.data), sharedQueue: mayAddToShared() } });
 }
 
 /** The items of the menu open, with their glyphs and rows. */

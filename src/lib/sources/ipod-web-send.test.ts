@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { instantiate as listing } from "../ipod-db/wasm.ts";
 import { loadLibrarySqlite } from "../ipod-db/library.ts";
 import { instantiate } from "../ipod-db/send.ts";
-import { appleDoubleOf, backupOf, claimBackups, sendToWebIpod, webWriting, type DriveEntry, type SongFile, type WritableDrive } from "./ipod-web-send.ts";
+import { appleDoubleOf, backupOf, claimBackups, removeFromWebIpod, sendToWebIpod, webWriting, type DriveEntry, type SongFile, type WritableDrive } from "./ipod-web-send.ts";
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const send = await instantiate(readFileSync(here("../ipod-db/send.wasm")));
@@ -242,6 +242,57 @@ describe("sending from the web to a nano, with its library", () => {
     const drive = nano();
     drive.files.set(`${ITLP}/Library.itdb-journal`, new Uint8Array(512));
     await sendToWebIpod(drive, send, [song("mp3-v23-padded.mp3")], loadLibrarySqlite, { now: NOW, random });
+  });
+});
+
+describe("taking songs off from the web", () => {
+  const options = { now: NOW, random };
+  const pidsOf = (drive: MemoryDrive, database: string) => db.list(drive.files.get(`iPod_Control/iTunes/${database}`)!).songs.map((one) => ({ pid: one.pid, path: one.path, title: one.title }));
+
+  it("off an iPod with an iTunesDB: the databases first, then the files", async () => {
+    const drive = video5g();
+    const [first, second, third] = pidsOf(drive, "iTunesDB");
+    const { removed, backups } = await removeFromWebIpod(drive, send, [first.pid, third.pid], noSqlite, options);
+    assert.deepEqual(removed.map((one) => `iPod_Control/Music/${one.path}`), [first.path, third.path]);
+    assert.deepEqual(pidsOf(drive, "iTunesDB"), [second]);
+    assert.deepEqual(drive.log, [
+      `write ${backups}/Artwork/ArtworkDB`,
+      "write iPod_Control/Artwork/ArtworkDB",
+      `write ${backups}/iTunesDB`,
+      "write iPod_Control/iTunes/iTunesDB",
+      `remove ${first.path}`,
+      `remove ${third.path}`
+    ]);
+    // The cover the second song shares with the first is still there.
+    assert.equal(db.images(drive.files.get("iPod_Control/Artwork/ArtworkDB")!).length, 1);
+  });
+
+  it("off a nano: out of both its databases, and what only it used", async () => {
+    const drive = nano();
+    const third = pidsOf(drive, "iTunesCDB").find((one) => one.path.endsWith("CCCC.m4a"))!;
+    await removeFromWebIpod(drive, send, [third.pid], loadLibrarySqlite, options);
+    assert.equal(drive.files.has(third.path), false);
+    assert.equal(pidsOf(drive, "iTunesCDB").length, 2);
+    assert.deepEqual((await column(drive, "Library.itdb", "item", "title")).sort(), ["First song", "Second song"]);
+    assert.deepEqual(await column(drive, "Library.itdb", "album", "name"), ["Fixtures"]);
+    assert.equal((await column(drive, "Locations.itdb", "location", "item_pid")).includes(BigInt(third.pid)), false);
+    // The rest too: an iPod with no song is still one to send to.
+    await removeFromWebIpod(drive, send, pidsOf(drive, "iTunesCDB").map((one) => one.pid), loadLibrarySqlite, options);
+    assert.deepEqual(await column(drive, "Library.itdb", "item", "pid"), []);
+    await sendToWebIpod(drive, send, [song("mp3-v23-padded.mp3")], loadLibrarySqlite, options);
+    assert.equal(pidsOf(drive, "iTunesCDB").length, 1);
+  });
+
+  it("all or nothing: a song no longer there, or a write that fails, leaves every file", async () => {
+    for (const [drive, database] of [[video5g(), "iTunesDB"], [nano(), "iTunesCDB"]] as const) {
+      const before = new Map(drive.files);
+      const [first] = pidsOf(drive, database);
+      await assert.rejects(removeFromWebIpod(drive, send, [first.pid, "12345"], loadLibrarySqlite, options), /12345/);
+      assert.deepEqual(drive.log, []);
+      drive.failOn = `iPod_Control/iTunes/${database}`;
+      await assert.rejects(removeFromWebIpod(drive, send, [first.pid], loadLibrarySqlite, options), /the drive is full/);
+      assert.deepEqual(new Map(drive.files), before);
+    }
   });
 });
 

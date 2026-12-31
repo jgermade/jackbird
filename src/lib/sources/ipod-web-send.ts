@@ -1,4 +1,4 @@
-// Sending to an iPod from a browser (RECORD/2026-12-23.ipod-web-writing.WIP.md, B3): the drive
+// Sending to an iPod from a browser, and taking songs off it (RECORD/2026-12-23.ipod-web-writing.WIP.md, B3): the drive
 // picked with `readwrite`, what to write decided by the send module (lib/ipod-db/send.ts, the same
 // core as the desktop app's `ipod-sync`), then written as the desktop's `Device::commit` writes it:
 // the old databases kept in `iPod_Control/iTunes/.jackbird-backups/<when>/`, the songs copied into
@@ -13,7 +13,7 @@
 
 import { IPOD_ARTWORK } from "../../helpers/ipod.ts";
 import { LIBRARY_FILES, type LibrarySqlite } from "../ipod-db/library.ts";
-import { stampOf, type Added, type IpodSend, type Staged } from "../ipod-db/send.ts";
+import { stampOf, type Added, type IpodSend, type Removed, type Staged } from "../ipod-db/send.ts";
 import type { LibraryPlan, SendDrive } from "../ipod-db/wire.ts";
 
 const CONTROL = "iPod_Control";
@@ -305,18 +305,21 @@ const stemOf = (name: string): string | null => {
   return (dot > 0 ? base.slice(0, dot) : base) || null;
 };
 
+type WriteOptions = { now?: number; random?: (bytes: Uint8Array) => Uint8Array };
+
 /**
- * Sends songs to the iPod on `drive` with the send module: read, checked, planned, then written
- * (`writeStaged`). `loadSqlite` is asked for a nano alone. Any song that cannot be added stops the send before anything is written, as in
- * the desktop app.
+ * One write to the iPod on `drive` with the send module: read, checked, changed in memory
+ * (`change`), then written (`writeStaged`). `loadSqlite` is asked for a nano alone. A change that
+ * fails stops it before anything is written, as in the desktop app.
  */
-export async function sendToWebIpod(
+async function writeWebIpod<T>(
   drive: WritableDrive,
   send: IpodSend,
   songs: readonly SongFile[],
   loadSqlite: () => Promise<LibrarySqlite>,
-  options: { playlist?: string | null; now?: number; random?: (bytes: Uint8Array) => Uint8Array } = {}
-): Promise<{ sent: WebSent[]; backups: string }> {
+  options: WriteOptions,
+  change: (now: number) => Promise<T>
+): Promise<{ changed: T; backups: string }> {
   const now = options.now ?? Date.now();
   const random = options.random ?? ((bytes) => crypto.getRandomValues(bytes));
   const read = await readSendDrive(drive);
@@ -326,6 +329,24 @@ export async function sendToWebIpod(
   const library = sqlite ? await readLibraryFiles(drive) : [];
   try {
     send.open(read, sqlite?.read(library) ?? [], random(new Uint8Array(4096)));
+    const changed = await change(now);
+    const staged = send.stage();
+    const made = sqlite && staged.library ? await makeLibrary(drive, send, sqlite, staged.library, library) : [];
+    return { changed, backups: await writeStaged(drive, read, staged, songs, now, made) };
+  } finally {
+    if (!send.broken) send.close();
+  }
+}
+
+/** Sends songs to the iPod on `drive`: all of them, or none. */
+export async function sendToWebIpod(
+  drive: WritableDrive,
+  send: IpodSend,
+  songs: readonly SongFile[],
+  loadSqlite: () => Promise<LibrarySqlite>,
+  options: WriteOptions & { playlist?: string | null } = {}
+): Promise<{ sent: WebSent[]; backups: string }> {
+  const { changed, backups } = await writeWebIpod(drive, send, songs, loadSqlite, options, async (now) => {
     const sent: WebSent[] = [];
     for (const [index, song] of songs.entries()) {
       const added = send.add({
@@ -338,11 +359,19 @@ export async function sendToWebIpod(
       });
       sent.push({ name: song.name, to: added.path, cover: added.artwork !== null, added });
     }
-    const staged = send.stage();
-    const made = sqlite && staged.library ? await makeLibrary(drive, send, sqlite, staged.library, library) : [];
-    const backups = await writeStaged(drive, read, staged, songs, now, made);
-    return { sent, backups };
-  } finally {
-    if (!send.broken) send.close();
-  }
+    return sent;
+  });
+  return { sent: changed, backups };
+}
+
+/** Takes songs off the iPod on `drive`, by their pids (as its listing gives them), and deletes their files: all of them, or none. */
+export async function removeFromWebIpod(
+  drive: WritableDrive,
+  send: IpodSend,
+  pids: readonly string[],
+  loadSqlite: () => Promise<LibrarySqlite>,
+  options: WriteOptions = {}
+): Promise<{ removed: Removed[]; backups: string }> {
+  const { changed, backups } = await writeWebIpod(drive, send, [], loadSqlite, options, async () => pids.map((pid) => send.remove(pid)));
+  return { removed: changed, backups };
 }

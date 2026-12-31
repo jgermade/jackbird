@@ -46,7 +46,7 @@ const SYSINFO: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <key>CreateTrackSize</key>
 <string>CREATE TABLE track_size_calc (pid INTEGER NOT NULL, kind TEXT NOT NULL, size INTEGER NOT NULL, PRIMARY KEY (pid), UNIQUE (kind));</string>
 <key>PopulateTrackSize</key>
-<string>INSERT INTO track_size_calc (pid, kind, size) SELECT 1, 'songs', SUM(file_size) FROM item JOIN location ON location.item_pid == item.pid;</string>
+<string>INSERT INTO track_size_calc (pid, kind, size) SELECT 1, 'songs', IFNULL(SUM(file_size), 0) FROM item JOIN location ON location.item_pid == item.pid;</string>
 <key>CreateItemGenreIdIndex</key>
 <string>CREATE INDEX item_genre_id_idx ON item (genre_id);</string>
 <key>UpdatePlayCountUserOriginal</key>
