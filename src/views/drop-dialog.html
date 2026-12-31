@@ -13,7 +13,9 @@
   const TextInput = await import("../../theme/default/components/text-input.html")
 
   const { t, tn } = await import("../lib/i18n")
-  const { catchDropsOverDialog, closeDrop, confirmDrop, dropping, drops, readFromNames, setCompilationPattern, setDropPattern, setReadPattern, setTag } = await import("../lib/dropping")
+  const CopyProgress = await import("./copy-progress.html")
+  const { putAway } = await import("../lib/background")
+  const { catchDropsOverDialog, closeDrop, confirmDrop, dropping, drops, dropShare, readFromNames, setCompilationPattern, setDropPattern, setReadPattern, setTag } = await import("../lib/dropping")
   // Songs dropped with the dialog open: on its report, a drop anew; on its list, they join it.
   $destroyed(catchDropsOverDialog())
 
@@ -37,12 +39,9 @@
   // The songs not added, under their reason, once each (helpers/land-failure.ts).
   const { failuresByWhy } = await import("../helpers/land-failure")
   const failedGroups = () => failuresByWhy(drops.report?.failed ?? [])
-  // How much of the songs' bytes is in, the one being uploaded's as it goes: a large file counts
-  // for more than a small one.
-  const share = (): number => (drops.bytesTotal > 0 ? Math.min(100, Math.round(((drops.bytesDone + dropping.bytesSent) / drops.bytesTotal) * 100)) : 0)
 </script>
 
-<Modal :open="drops.open" :eyebrow="eyebrow()" :title="title()" size="lg" :close-label="t('drop.close')" @close="closeDrop()">
+<Modal :open="drops.open && !putAway.drop" :eyebrow="eyebrow()" :title="title()" :size="drops.busy ? 'sm' : 'lg'" :close-label="t('drop.close')" @close="closeDrop()">
   <div class="drop">
     <p :if="drops.error" class="failure">{{ drops.error }}</p>
 
@@ -59,17 +58,20 @@
       </div>
     </div>
 
+    <!-- While they land: how far it is, alone. -->
+    <CopyProgress :elseif="drops.busy" :step="t('drop.adding', { done: drops.done, total: songs().length })" :name="drops.current" :percent="dropShare()" :label="t('drop.progress')" />
+
     <div :elseif="!drops.reading" class="body">
       <p :if="songs().length === 0" class="hint">{{ t(drops.copied ? "drop.copyNone" : "drop.none") }}</p>
       <p :if="drops.leftOut" class="hint">{{ leftOutNote(drops.leftOut) }}</p>
 
       <div :if="songs().length" class="patterns">
         <Field :label="t('drop.pattern')" control="drop-pattern" :hint="t('drop.patternHint')">
-          <TextInput id="drop-pattern" :model="dropping.pattern" :disabled="drops.busy" @input="setDropPattern($event.detail)" />
+          <TextInput id="drop-pattern" :model="dropping.pattern" @input="setDropPattern($event.detail)" />
         </Field>
         <!-- Songs their tags mark as a compilation go by a pattern of their own. -->
         <Field :if="drops.compilations" :label="t('drop.compilationPattern')" control="drop-compilation-pattern" :hint="t('drop.compilationPatternHint')">
-          <TextInput id="drop-compilation-pattern" :model="dropping.compilationPattern" :disabled="drops.busy" @input="setCompilationPattern($event.detail)" />
+          <TextInput id="drop-compilation-pattern" :model="dropping.compilationPattern" @input="setCompilationPattern($event.detail)" />
         </Field>
       </div>
 
@@ -84,10 +86,10 @@
       <p :if="lacking()" class="notice">{{ tn("drop.missing", lacking()) }}</p>
       <div :if="lacking()" class="read">
         <Field :label="t('drop.readPattern')" control="drop-read" :hint="t('drop.readHint')">
-          <TextInput id="drop-read" :model="dropping.readPattern" :disabled="drops.busy" @input="setReadPattern($event.detail)" />
+          <TextInput id="drop-read" :model="dropping.readPattern" @input="setReadPattern($event.detail)" />
         </Field>
         <div class="keys">
-          <Key size="sm" :disabled="drops.busy || !dropping.readPattern.trim()" @click="readFromNames()">{{ t("drop.read") }}</Key>
+          <Key size="sm" :disabled="!dropping.readPattern.trim()" @click="readFromNames()">{{ t("drop.read") }}</Key>
           <span :if="drops.readNote" class="hint">{{ drops.readNote }}</span>
         </div>
       </div>
@@ -99,7 +101,7 @@
           <div class="tags">
             <label :each="tag in item.song.missing" :key="tag" class="tag">
               <span>{{ tagLabel(tag) }}</span>
-              <input :value="item.song.tags[tag]" :disabled="drops.busy" @change="setTag(item.at, tag, $event.target.value)" />
+              <input :value="item.song.tags[tag]" @change="setTag(item.at, tag, $event.target.value)" />
             </label>
           </div>
         </li>
@@ -110,13 +112,10 @@
   <template :slot.foot>
     <Key :if="finished() || songs().length === 0" variant="primary" @click="closeDrop()">{{ t("drop.close") }}</Key>
     <span :else class="foot">
-      <span :if="drops.busy" class="progress" role="status">
-        <span>{{ t("drop.adding", { done: drops.done, total: songs().length }) }}</span>
-        <span :if="drops.current" class="current" :title="drops.current">{{ drops.current }}</span>
-        <span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="share()" :aria-label="t('drop.progress')"><span class="fill" :style="`width: ${share()}%`"></span></span>
-      </span>
-      <Key :if="lacking()" :disabled="drops.busy || drops.reading" @click="confirmDrop()">{{ t("drop.addAnyway") }}</Key>
-      <Key variant="primary" :disabled="drops.busy || drops.reading || lacking() > 0" @click="confirmDrop()">{{ tn("drop.add", songs().length) }}</Key>
+      <!-- While they land it can only be put away: they go on, in a toast (lib/background.ts). -->
+      <Key :if="drops.busy" @click="closeDrop()">{{ t("copy.background") }}</Key>
+      <Key :if="lacking() && !drops.busy" :disabled="drops.reading" @click="confirmDrop()">{{ t("drop.addAnyway") }}</Key>
+      <Key :if="!drops.busy" variant="primary" :disabled="drops.reading || lacking() > 0" @click="confirmDrop()">{{ tn("drop.add", songs().length) }}</Key>
     </span>
   </template>
 </Modal>
@@ -124,10 +123,6 @@
 <style scoped>
   .drop, .body { display: grid; gap: var(--mm-space-4); min-width: 0; }
   .foot { display: contents; }
-  .progress { display: grid; flex: 1 1 0; min-width: 0; margin-right: auto; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
-  .bar { display: block; height: .375rem; margin-top: var(--mm-space-1); overflow: hidden; border-radius: var(--mm-radius-full); background: var(--mm-sunken); box-shadow: inset 0 0 0 var(--mm-border-width) var(--mm-border); }
-  .fill { display: block; height: 100%; border-radius: inherit; background: var(--mm-accent); transition: width var(--mm-duration) var(--mm-ease); }
-  .current { overflow: hidden; color: var(--mm-fg-subtle); font-family: var(--mm-font-mono); font-size: var(--mm-text-xs); text-overflow: ellipsis; white-space: nowrap; }
   .patterns, .read { display: grid; gap: var(--mm-space-2); }
   .keys { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mm-space-3); }
   .songs { display: grid; margin: 0; padding: 0; border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-key); list-style: none; }

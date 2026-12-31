@@ -2,7 +2,8 @@
 // copied into it; to the family library (F1): files or folders uploaded from
 // this device (editors and up), or a folder of the service's machine imported
 // there (owners), with progress and what became of each file. When it ends,
-// the library's root is read again. The view is views/import-dialog.html.
+// the library's root is read again. Its dialog closed while it goes, it goes on (lib/background.ts):
+// it keeps to the tab and the server it began with, whichever is in front since. The view is views/import-dialog.html.
 // See RECORD/2026-08-11.musikmatch-rust-migration.WIP.md (2026-11-09, 13:46).
 //
 // In the Android app a folder is chosen in Android's own picker and its songs are sent by the
@@ -16,10 +17,12 @@ import { isAudioFile } from "../helpers/formats";
 import { isHomeAddress } from "../helpers/instance";
 import { folderUpload, isHandheld, type FolderUpload } from "../helpers/picked";
 import type { RootSource } from "../types";
+import { holdingPage, putAway } from "./background";
 import { t } from "./i18n";
 import { library } from "./library";
 import { isDesktop, isPhone } from "./platform";
 import { can } from "./account";
+import { showToast } from "./toast";
 import { refreshRoot } from "./roots";
 import { activeRoot } from "./workspace";
 import {
@@ -35,6 +38,7 @@ import {
   uploadToLibrary,
   type ImportReport,
   type LibrarySuggestion,
+  type ServiceClient,
   type Uploaded
 } from "./sources/service";
 
@@ -42,6 +46,8 @@ export const importing = $reactive({
   /** Whether the service has a library. */
   available: false,
   open: false,
+  /** The tab the songs under way are added to: its name, whichever is in front since. */
+  into: "",
   busy: false,
   done: 0,
   total: 0,
@@ -71,8 +77,7 @@ function emptyReport(): ImportReport {
   return { added: 0, existing: 0, suggested: 0, unreadable: [] };
 }
 
-function refreshLibrary(): void {
-  const server = currentServer();
+function refreshLibrary(server: ServiceClient): void {
   const root = $toRaw(library).roots.find((item) => item.source.kind === "library" && item.source.server === server && item.source.shelf === undefined);
   if (root) void refreshRoot(root.id);
 }
@@ -95,10 +100,52 @@ export function addTarget(): AddTarget {
 export const addTargetName = (): string => activeRoot.value.data?.label ?? "";
 
 export function openImport(): void {
+  // One at a time: the one going is shown.
+  putAway.import = false;
+  if (importing.busy) return;
   importing.open = true;
   importing.report = null;
   importing.error = "";
 }
+
+/** Closes the dialog; while songs are added, only puts it away (lib/background.ts). */
+export function closeImport(): void {
+  if (importing.busy) putAway.import = true;
+  else importing.open = false;
+}
+
+/** Runs an import into the tab in front: the dialog busy, the page held; what became of it said once it ends. */
+async function running(run: () => Promise<void>): Promise<void> {
+  importing.busy = true;
+  importing.into = addTargetName();
+  importing.error = "";
+  importing.report = null;
+  importing.done = 0;
+  importing.total = 0;
+  importing.bytesDone = 0;
+  importing.bytesSent = 0;
+  importing.bytesTotal = 0;
+  try {
+    await holdingPage(run);
+  } catch (error) {
+    importing.error = error instanceof Error ? error.message : String(error);
+  } finally {
+    importing.busy = false;
+    importing.home = false;
+    importing.current = "";
+    // Put away: said in a word when all went well, else its dialog comes back with its report.
+    const report = importing.report as ImportReport | null;
+    if (putAway.import && report && report.unreadable.length === 0 && !importing.error) {
+      importing.open = false;
+      showToast(reportSaid(report));
+    }
+    putAway.import = false;
+  }
+}
+
+/** What became of an import's songs, in words. */
+export const reportSaid = (report: ImportReport): string =>
+  t("import.report", { added: report.added, existing: report.existing, suggested: report.suggested, left: report.unreadable.length });
 
 /** How a folder is uploaded here: Android's own picker (the app), a folder input, or not at all. */
 export function folderUploadHere(): FolderUpload {
@@ -139,31 +186,26 @@ const failed = (error: unknown): Uploaded => ({
  * tunnel, say): one of the addresses it says it listens on there that answers, within a moment, as
  * the same instance. Null where there is none, or where the app is at a home address already.
  */
-async function homeRoute(): Promise<string | null> {
+async function homeRoute(server: ServiceClient): Promise<string | null> {
   if (!isPhone) return null;
-  const server = currentServer();
   if (!server.address || isHomeAddress(server.address)) return null;
-  const [addresses, mine] = await Promise.all([homeAddresses().catch(() => [] as string[]), instanceAt(server.address, 5000)]);
+  const [addresses, mine] = await Promise.all([homeAddresses(server).catch(() => [] as string[]), instanceAt(server.address, 5000)]);
   if (!mine || addresses.length === 0) return null;
   const answers = await Promise.all(addresses.map((address) => instanceAt(address)));
   return addresses.find((_, index) => answers[index] === mine) ?? null;
 }
 
-/** Uploads songs one at a time, with the dialog's progress and report; the library read again after. */
-async function uploadSongs(songs: Song[], toServer = true, after: () => void = refreshLibrary): Promise<void> {
-  const report = emptyReport();
-  importing.busy = true;
-  importing.error = "";
-  importing.done = 0;
-  importing.total = songs.length;
-  importing.report = null;
-  importing.home = false;
-  const sized = songs.every((song) => song.size !== undefined);
-  importing.bytesDone = 0;
-  importing.bytesSent = 0;
-  importing.bytesTotal = sized ? songs.reduce((sum, song) => sum + (song.size ?? 0), 0) : 0;
-  try {
-    let at = toServer && songs.length > 0 ? await homeRoute() : null;
+/**
+ * Adds songs one at a time, with the dialog's progress and report: to `server`'s library, or (null)
+ * to a folder; then `after`, which reads again where they went.
+ */
+function uploadSongs(songs: Song[], server: ServiceClient | null, after: () => void): Promise<void> {
+  return running(async () => {
+    const report = emptyReport();
+    importing.total = songs.length;
+    const sized = songs.every((song) => song.size !== undefined);
+    importing.bytesTotal = sized ? songs.reduce((sum, song) => sum + (song.size ?? 0), 0) : 0;
+    let at = server && songs.length > 0 ? await homeRoute(server) : null;
     importing.home = at !== null;
     for (const song of songs) {
       let answer: Uploaded;
@@ -191,11 +233,7 @@ async function uploadSongs(songs: Song[], toServer = true, after: () => void = r
     }
     importing.report = report;
     after();
-  } finally {
-    importing.busy = false;
-    importing.home = false;
-    importing.current = "";
-  }
+  });
 }
 
 /**
@@ -232,8 +270,9 @@ export function uploadFiles(files: File[]): Promise<void> {
         const relative = (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
         return { name: file.name, size: file.size, send: (_at, sent) => copyIntoFolder(vfs, relative, file, sent) };
       });
-    return uploadSongs(songs, false, () => void refreshRoot(root.id));
+    return uploadSongs(songs, null, () => void refreshRoot(root.id));
   }
+  const server = currentServer();
   const songs = files
     .filter((file) => isAudioFile(file.name))
     .map((file): Song => {
@@ -243,7 +282,7 @@ export function uploadFiles(files: File[]): Promise<void> {
         size: file.size,
         async send(at, sent) {
           try {
-            return await uploadToLibrary(uploadPath(relative), file, at ?? undefined, sent);
+            return await uploadToLibrary(uploadPath(relative), file, at ?? undefined, sent, server);
           } catch (error) {
             // `fetch` fails with a TypeError only when the server was not reached.
             throw error instanceof TypeError ? new Unreached(error.message) : error;
@@ -251,7 +290,7 @@ export function uploadFiles(files: File[]): Promise<void> {
         }
       };
     });
-  return uploadSongs(songs);
+  return uploadSongs(songs, server, () => refreshLibrary(server));
 }
 
 /** The Android app: a folder chosen in Android's own picker, its songs sent by the plugin as they are read. */
@@ -259,6 +298,7 @@ export async function uploadPhoneFolder(): Promise<void> {
   const { pickPhoneUpload, uploadPhoneFile } = await import("./sources/phone");
   importing.error = "";
   importing.report = null;
+  const server = currentServer();
   let picked: Awaited<ReturnType<typeof pickPhoneUpload>>;
   try {
     picked = await pickPhoneUpload();
@@ -275,43 +315,36 @@ export async function uploadPhoneFolder(): Promise<void> {
       name: path.slice(path.lastIndexOf("/") + 1),
       size,
       async send(at, sent) {
-        const target = uploadTarget(uploadPath(`${name}/${path}`), at ?? undefined);
+        const target = uploadTarget(uploadPath(`${name}/${path}`), at ?? undefined, server);
         let reply: { status: number; body: string };
         try {
           reply = await uploadPhoneFile(tree, path, target.url, target.authorization, sent);
         } catch (error) {
           throw new Unreached(error instanceof Error ? error.message : String(error));
         }
-        return uploadAnswer(reply.status, reply.body);
+        return uploadAnswer(reply.status, reply.body, server);
       }
     }));
-  await uploadSongs(songs);
+  await uploadSongs(songs, server, () => refreshLibrary(server));
 }
 
 /** Imports a folder of the service's machine (owners), following it until it ends. */
-export async function importMachineFolder(path: string): Promise<void> {
-  importing.busy = true;
-  importing.bytesTotal = 0;
-  importing.error = "";
-  importing.report = null;
-  try {
-    let state = await importFolder(path);
+export function importMachineFolder(path: string): Promise<void> {
+  const server = currentServer();
+  return running(async () => {
+    let state = await importFolder(path, server);
     while (state.running) {
       importing.done = state.done;
       importing.total = state.total;
       await wait(400);
-      state = await importState();
+      state = await importState(server);
     }
     importing.done = state.done;
     importing.total = state.total;
     if (state.error) importing.error = state.error;
     importing.report = state.report;
-    refreshLibrary();
-  } catch (error) {
-    importing.error = error instanceof Error ? error.message : String(error);
-  } finally {
-    importing.busy = false;
-  }
+    refreshLibrary(server);
+  });
 }
 
 /** A library song's download and the other tags brought with it, for Info. */

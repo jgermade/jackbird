@@ -596,7 +596,7 @@ void main() {
         ),
       ),
     ]);
-    expect(find.text('Copy to which tab?'), findsOneWidget);
+    expect(find.text('Where to?'), findsOneWidget);
     expect(find.text('A folder'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('copy-to:c')));
     expect(model.sent.whereType<LibraryIntent_CopyTo>(), isEmpty, reason: 'it cannot take songs');

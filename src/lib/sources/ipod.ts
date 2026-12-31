@@ -5,7 +5,7 @@
 // and `removeFromIpod`, which rewrite its databases.
 
 import { MemoryAdapter, type WalkedFile } from "@cloudauthn/vfs-sync";
-import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { Channel, convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { rockboxLibraryPaths } from "../../helpers/ipod";
 import { metaIn } from "../../helpers/meta-in";
 import type { Inspection, IpodDeviceInfo, MediaHandle, RootSource, TagsBatch } from "../../types";
@@ -41,13 +41,22 @@ export const ipodMounts = (): Promise<string[]> => call<string[]>("ipod_mounts")
 /** Reads an iPod's SysInfoExtended over USB and keeps it on its disk (the one plugged in). */
 export const saveSysinfo = (path: string): Promise<void> => call<void>("ipod_save_sysinfo", { path });
 
+/** Where a send is, as the app tells it: its step, and the song at hand (from 1; 0 for none). */
+export type SendStep = { step: "prepare" | "copy" | "finish"; at: number };
+
+const telling = (tell: (now: SendStep) => void): Channel<SendStep> => {
+  const channel = new Channel<SendStep>();
+  channel.onmessage = tell;
+  return channel;
+};
+
 /** Sends files of the app's open folders to an iPod: into its master playlist, and `playlist` when named. */
-export const sendFiles = (path: string, files: { root: string; path: string }[], playlist?: string): Promise<Sent[]> =>
-  call<Sent[]>("ipod_send", { path, files, playlist: playlist ?? null });
+export const sendFiles = (path: string, files: { root: string; path: string }[], tell: (now: SendStep) => void, playlist?: string): Promise<Sent[]> =>
+  call<Sent[]>("ipod_send", { path, files, playlist: playlist ?? null, channel: telling(tell) });
 
 /** Sends files to an iPod's Rockbox library (C2): each copied into `folder` of the drive (its `%format%` the format's folder), at `to` in it. */
-export const sendToRockbox = (path: string, files: { root: string; path: string; folder: string; to: string }[]): Promise<Sent[]> =>
-  call<Sent[]>("ipod_rockbox_send", { path, files });
+export const sendToRockbox = (path: string, files: { root: string; path: string; folder: string; to: string }[], tell: (now: SendStep) => void): Promise<Sent[]> =>
+  call<Sent[]>("ipod_rockbox_send", { path, files, channel: telling(tell) });
 
 /** Ejects an iPod: the system asked to let its drive go (W6). */
 export const ejectDrive = (path: string): Promise<void> => call<void>("ipod_eject", { path });

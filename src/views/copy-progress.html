@@ -1,0 +1,23 @@
+<script :setup="{ step = '', name = '', percent = null, hint = '', label = '' }: Props" lang="ts">
+  // How far a copy is, in its dialog while it goes: songs sent to an iPod (ipod-dialog.html), landing
+  // in a tab (drop-dialog.html) or added to it (import-dialog.html). The step in words, the song at
+  // hand, the bar (none with no `percent`), and a hint. The dialog closed, the toast says it (toast.html).
+  // See RECORD/2026-12-23.ipod-web-writing.WIP.md (2026-12-31).
+  type Props = { step?: string; name?: string; percent?: number | null; hint?: string; label?: string }
+</script>
+
+<div class="copy-progress" role="status">
+  <span>{{ step }}</span>
+  <span :if="name" class="current" :title="name">{{ name }}</span>
+  <span :if="percent !== null" class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="percent" :aria-label="label"><span class="fill" :style="`width: ${percent}%`"></span></span>
+  <p :if="hint" class="hint">{{ hint }}</p>
+</div>
+
+<style scoped>
+  .copy-progress { display: grid; gap: var(--mm-space-2); min-width: 0; font-size: var(--mm-text-sm); }
+  /* The accent on the sunken track, not the browser's own. */
+  .bar { display: block; height: .375rem; overflow: hidden; border-radius: var(--mm-radius-full); background: var(--mm-sunken); box-shadow: inset 0 0 0 var(--mm-border-width) var(--mm-border); }
+  .fill { display: block; height: 100%; border-radius: inherit; background: var(--mm-accent); transition: width var(--mm-duration) var(--mm-ease); }
+  .current { overflow: hidden; color: var(--mm-fg-muted); text-overflow: ellipsis; white-space: nowrap; }
+  .hint { margin: 0; color: var(--mm-fg-muted); }
+</style>

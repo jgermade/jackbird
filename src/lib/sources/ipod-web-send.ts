@@ -12,6 +12,7 @@
 // lib/ipod-db/library.ts, loaded for them alone (B4).
 
 import { IPOD_ARTWORK } from "../../helpers/ipod.ts";
+import type { IpodProgress } from "../../helpers/ipod-progress.ts";
 import { LIBRARY_FILES, type LibrarySqlite } from "../ipod-db/library.ts";
 import { stampOf, type Added, type IpodSend, type Removed, type Staged } from "../ipod-db/send.ts";
 import type { LibraryPlan, SendDrive } from "../ipod-db/wire.ts";
@@ -35,8 +36,8 @@ export type WritableDrive = {
   entries(path: string, sizes?: boolean): Promise<DriveEntry[]>;
   /** Makes a folder, and those above it; false when it was there already. */
   makeFolder(path: string): Promise<boolean>;
-  /** Writes a whole file, made or replaced, its folders made. */
-  write(path: string, data: Blob | Uint8Array): Promise<void>;
+  /** Writes a whole file, made or replaced, its folders made; `wrote` is told the bytes of each piece written of a `Blob`. */
+  write(path: string, data: Blob | Uint8Array, wrote?: (bytes: number) => void): Promise<void>;
   /** Appends to a file, made when it is not there. */
   append(path: string, bytes: Uint8Array): Promise<void>;
   /** Cuts a file back to `size` bytes. */
@@ -107,11 +108,15 @@ export function handleWritableDrive(root: FileSystemDirectoryHandle): WritableDr
       if (!there) await folder(path, true);
       return !there;
     },
-    write: (path, data) =>
+    write: (path, data, wrote) =>
       writing(path, false, async (stream) => {
         // A song streams in from its file; a database is written at once.
         if (data instanceof Uint8Array) await stream.write(data as Uint8Array<ArrayBuffer>);
-        else for await (const chunk of data.stream() as unknown as AsyncIterable<Uint8Array<ArrayBuffer>>) await stream.write(chunk);
+        else
+          for await (const chunk of data.stream() as unknown as AsyncIterable<Uint8Array<ArrayBuffer>>) {
+            await stream.write(chunk);
+            wrote?.(chunk.byteLength);
+          }
       }),
     append: (path, bytes) =>
       writing(path, true, async (stream) => {
@@ -234,11 +239,14 @@ export const appleDoubleOf = (path: string): string => {
 /** A song to send: its file, and its name for one with no title. */
 export type SongFile = { file: Blob; name: string; lastModified: number };
 
+/** Told where a write is; waited for at each song and step, so that the page can show it before what blocks it. */
+export type TellProgress = (progress: IpodProgress) => void | Promise<void>;
+
 /** A song sent: its name, where it went under `Music/`, and whether its cover went with it. */
 export type WebSent = { name: string; to: string; cover: boolean; added: Added };
 
 /** Writes what `staged` says, with a nano's `library` as made, in the desktop's order, undoing it all on a failure. Gives the backups' folder. */
-export async function writeStaged(drive: WritableDrive, read: SendDrive, staged: Staged, songs: readonly SongFile[], now: number, library: readonly LibraryFileBytes[] = []): Promise<string> {
+export async function writeStaged(drive: WritableDrive, read: SendDrive, staged: Staged, songs: readonly SongFile[], now: number, library: readonly LibraryFileBytes[] = [], tell: TellProgress = () => undefined): Promise<string> {
   if (staged.library && library.length === 0) throw new Error("this iPod's library was not made");
   // What is replaced, in this order: a nano's library, the ArtworkDB, then the iTunesCDB or
   // iTunesDB; each with its old bytes.
@@ -254,13 +262,24 @@ export async function writeStaged(drive: WritableDrive, read: SendDrive, staged:
   const sizes = new Map(read.images);
   const there = new Set(read.music.flatMap(([folder, files]) => files.map((file) => `${folder}/${file}`.toLowerCase())));
   try {
-    for (const { file, place } of staged.copies) {
+    // By the songs' sizes: how much is copied.
+    const whole = staged.copies.reduce((sum, { file }) => sum + (songs[file]?.file.size ?? 0), 0) || 1;
+    let bytes = 0;
+    for (const [index, { file, place }] of staged.copies.entries()) {
       const song = songs[file];
       if (!song) throw new Error(`no song ${file} to copy to ${place}`);
       if (there.has(place.toLowerCase())) throw new Error(`${MUSIC}/${place} is already there`);
       copied.push(`${MUSIC}/${place}`);
-      await drive.write(`${MUSIC}/${place}`, song.file);
+      const now = (): IpodProgress => ({ step: "copy", at: index + 1, total: staged.copies.length, name: song.name, done: bytes / whole });
+      const before = bytes;
+      await tell(now());
+      await drive.write(`${MUSIC}/${place}`, song.file, (more) => {
+        bytes += more;
+        void tell(now());
+      });
+      bytes = before + song.file.size;
     }
+    await tell({ step: "finish", at: 0, total: 0, name: "", done: 0 });
     // The covers' pixels, appended to their files (cut back on a failure).
     for (const { file, bytes } of staged.appends) {
       const path = `${IPOD_ARTWORK}/${file}`;
@@ -305,7 +324,7 @@ const stemOf = (name: string): string | null => {
   return (dot > 0 ? base.slice(0, dot) : base) || null;
 };
 
-type WriteOptions = { now?: number; random?: (bytes: Uint8Array) => Uint8Array };
+type WriteOptions = { now?: number; random?: (bytes: Uint8Array) => Uint8Array; tell?: TellProgress };
 
 /**
  * One write to the iPod on `drive` with the send module: read, checked, changed in memory
@@ -332,7 +351,7 @@ async function writeWebIpod<T>(
     const changed = await change(now);
     const staged = send.stage();
     const made = sqlite && staged.library ? await makeLibrary(drive, send, sqlite, staged.library, library) : [];
-    return { changed, backups: await writeStaged(drive, read, staged, songs, now, made) };
+    return { changed, backups: await writeStaged(drive, read, staged, songs, now, made, options.tell) };
   } finally {
     if (!send.broken) send.close();
   }
@@ -349,6 +368,7 @@ export async function sendToWebIpod(
   const { changed, backups } = await writeWebIpod(drive, send, songs, loadSqlite, options, async (now) => {
     const sent: WebSent[] = [];
     for (const [index, song] of songs.entries()) {
+      await options.tell?.({ step: "prepare", at: index + 1, total: songs.length, name: song.name, done: index / songs.length });
       const added = send.add({
         file: index,
         bytes: new Uint8Array(await song.file.arrayBuffer()),

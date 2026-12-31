@@ -72,7 +72,7 @@ crate::tag_first::tag_first!(MenuFor);
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct MenuFacts {
-    /// There is an iPod to send the root's songs to.
+    /// There is an iPod to send the root's songs to: "Copy to…" is offered, with no other tab too.
     pub send_to_ipod: bool,
     /// The root is an iPod opened in a browser that its songs can be taken off (B5 of
     /// RECORD/2026-12-23.ipod-web-writing.WIP.md): known only some time after it opens.
@@ -126,7 +126,8 @@ pub enum MenuAct {
     },
     /// "Copy to…" asked: the interface looks for the iPods (whether each can be written).
     CopyAsked,
-    /// Songs to send to an iPod (the iPod's dialog).
+    /// Songs to send to the iPod "Copy to…" was answered with (the iPod's dialog; which one, the
+    /// interface knows).
     SendToIpod {
         /// Their root.
         root: String,
@@ -227,13 +228,17 @@ impl Library {
         match target {
             MenuFor::Row { key } => self.row_menu(key, facts),
             MenuFor::Track { track } => self.track_menu(track, true, facts),
-            MenuFor::Album { .. } => self.allowed(self.album_menu()),
-            MenuFor::List { kind, tracks, .. } => self.allowed(list_menu(*kind, tracks.is_empty())),
+            MenuFor::Album { .. } => self.allowed(self.album_menu(facts)),
+            MenuFor::List { kind, tracks, .. } => {
+                let copy = self.copy_item(1, facts).filter(|_| !tracks.is_empty());
+                self.allowed(list_menu(*kind, tracks.is_empty(), copy))
+            }
             MenuFor::Shown { artist } => {
                 let mut items = vec![
                     item("next", Text::counted("menu.playNext", 1)),
                     item("queue", Text::counted("menu.addToQueue", 1)),
                 ];
+                items.extend(self.copy_item(1, facts));
                 if let Some(artist) = artist {
                     items.push(ruled(item("picture", Text::new("artist.picture").with("name", artist))));
                 }
@@ -345,16 +350,7 @@ impl Library {
         if sheet {
             items.push(item("show", Text::new("menu.showInLibrary")));
         }
-        // The iPod: songs of this machine's folders go to it.
-        if facts.send_to_ipod {
-            items.push(ruled(item("sendToIpod", Text::counted("menu.sendToIpod", count))));
-        }
-        // Another tab: the songs copied there.
-        if self.can_copy() {
-            let mut copy = item("copyTo", Text::counted("menu.copyTo", count));
-            copy.rule = !facts.send_to_ipod;
-            items.push(copy);
-        }
+        items.extend(self.copy_item(count, facts));
         // The family library: one's favourites (F3).
         let song = root
             .filter(|root| root.caps.family && root.served.is_some())
@@ -398,7 +394,7 @@ impl Library {
     /// to one. A list's (`list`: a playlist, a smart or an automatic one) starts a radio from its
     /// songs (2c); an artist's, an album's or a folder's does not (the owner, 2026-12-20: "no tiene
     /// sentido empezar radio desde albums o artistas").
-    fn folder_menu(&self, playlist: bool, list: bool) -> Vec<MenuItem> {
+    fn folder_menu(&self, playlist: bool, list: bool, facts: &MenuFacts) -> Vec<MenuItem> {
         let mut items = vec![
             item("play", Text::new("menu.play")),
             item("next", Text::counted("menu.playNext", 1)),
@@ -410,12 +406,8 @@ impl Library {
         if !playlist {
             items.push(self.add_item(1));
             items.extend(self.collect_item(1));
-            // Copying apart from adding (the owner, 2026-12-17: "falta el borde entre añadir y
-            // copiar"), as in a track's menu.
-            if self.can_copy() {
-                items.push(ruled(item("copyTo", Text::counted("menu.copyTo", 1))));
-            }
         }
+        items.extend(self.copy_item(1, facts));
         items.push(ruled(item("details", Text::new("menu.openInDetails"))));
         if playlist {
             items.push(danger(ruled(item("delete", Text::new("menu.deletePlaylist")))));
@@ -423,7 +415,14 @@ impl Library {
         items
     }
 
-    fn album_menu(&self) -> Vec<MenuItem> {
+    /// "Copy to…", in every menu of songs (the owner, 2026-12-31: "usaría siempre la opción de
+    /// 'Copiar a...' en todos los menús"): another tab or an iPod, which its dialog asks. Apart from
+    /// adding them, a rule above it (2026-12-17: "falta el borde entre añadir y copiar").
+    fn copy_item(&self, count: u32, facts: &MenuFacts) -> Option<MenuItem> {
+        (self.can_copy() || facts.send_to_ipod).then(|| ruled(item("copyTo", Text::counted("menu.copyTo", count))))
+    }
+
+    fn album_menu(&self, facts: &MenuFacts) -> Vec<MenuItem> {
         let mut items = vec![
             item("play", Text::new("menu.play")),
             item("next", Text::counted("menu.playNext", 1)),
@@ -431,9 +430,7 @@ impl Library {
             self.add_item(1),
         ];
         items.extend(self.collect_item(1));
-        if self.can_copy() {
-            items.push(ruled(item("copyTo", Text::counted("menu.copyTo", 1))));
-        }
+        items.extend(self.copy_item(1, facts));
         items.push(ruled(item("artist", Text::new("menu.goToArtist"))));
         items.push(item("show", Text::new("menu.showInLibrary")));
         items
@@ -446,7 +443,7 @@ impl Library {
         if row.kind == Some(TreeRowKind::Album) {
             let playlist = row.playlist.is_some();
             let list = playlist || key.starts_with(SMART_KEY) || key.starts_with(crate::domain::lists::AUTO_KEY);
-            let mut items = self.allowed(self.folder_menu(playlist, list));
+            let mut items = self.allowed(self.folder_menu(playlist, list, facts));
             // A smart list's (2d): forgotten here too.
             if key.starts_with(SMART_KEY) {
                 items.push(danger(ruled(item("deleteSmart", Text::new("menu.deleteSmartList")))));
@@ -507,6 +504,11 @@ impl Library {
                 "picture" => {
                     if let Some(artist) = artist {
                         self.act(MenuAct::ArtistPicture { artist });
+                    }
+                }
+                "copyTo" => {
+                    if let Some(found) = self.to_play(None, None) {
+                        self.copy_asked(&found.root, found.track_ids, found.label);
                     }
                 }
                 _ => {
@@ -603,10 +605,6 @@ impl Library {
             }
             "copyTo" => self.copy_asked(root, targets, label),
             "adopt" => self.act(MenuAct::Adopt {
-                root: root.into(),
-                tracks: targets,
-            }),
-            "sendToIpod" => self.act(MenuAct::SendToIpod {
                 root: root.into(),
                 tracks: targets,
             }),
@@ -768,6 +766,7 @@ impl Library {
                 }
             }
             "radio" => self.start_radio(root, tracks, Text::plain(name)),
+            "copyTo" => self.copy_asked(root, tracks.to_vec(), Text::plain(name)),
             "deleteSmart" => self.delete_smart_list(name, requests),
             "renameList" | "delete" => {
                 let mode = if id == "delete" {
@@ -802,13 +801,14 @@ fn entry_items(index: u32, count: u32) -> Vec<MenuItem> {
 
 /// A list's card menu: its songs queued, and, a playlist's file, renamed or deleted; any list
 /// exported.
-fn list_menu(kind: ListKind, none: bool) -> Vec<MenuItem> {
+fn list_menu(kind: ListKind, none: bool, copy: Option<MenuItem>) -> Vec<MenuItem> {
     let playlist = kind == ListKind::Playlist;
     let mut items = vec![
         disabled(item("next", Text::counted("menu.playNext", 1)), none),
         disabled(item("queue", Text::counted("menu.addToQueue", 1)), none),
         disabled(item("radio", Text::new("menu.startRadio")), none),
     ];
+    items.extend(copy);
     if playlist {
         items.push(ruled(item("renameList", Text::new("menu.renamePlaylist"))));
     }

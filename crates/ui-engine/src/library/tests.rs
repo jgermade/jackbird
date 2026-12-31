@@ -4276,9 +4276,53 @@ fn a_tracks_menu_offers_what_the_person_may_do_here() {
     };
     assert_eq!(items[0].label, Text::counted("menu.playNext", 2));
     let ids: Vec<&str> = items.iter().map(|item| item.id.as_str()).collect();
-    assert!(ids.contains(&"sendToIpod") && ids.contains(&"copyTo"));
-    let copy = items.iter().find(|item| item.id == "copyTo").unwrap();
-    assert!(!copy.rule, "beside the iPod's");
+    assert!(ids.contains(&"copyTo") && !ids.contains(&"sendToIpod"));
+}
+
+/// The one way to another tab or to an iPod, in every menu of songs (the owner, 2026-12-31).
+#[test]
+fn every_menu_copies_its_songs_to_an_ipod() {
+    let mut library = library();
+    shelf_root(&mut library);
+    let facts = MenuFacts {
+        send_to_ipod: true,
+        ..MenuFacts::default()
+    };
+    let tracks = vec!["A/a.mp3".to_owned(), "B/c.mp3".into()];
+    let targets = [
+        MenuFor::Row { key: "folder:A".into() },
+        MenuFor::Track {
+            track: "A/a.mp3".into(),
+        },
+        MenuFor::Album {
+            title: "A".into(),
+            tracks: tracks.clone(),
+        },
+        MenuFor::List {
+            kind: ListKind::Playlist,
+            name: "Mine".into(),
+            path: Some("Mine.m3u8".into()),
+            tracks: tracks.clone(),
+        },
+        MenuFor::Shown { artist: None },
+    ];
+    for target in targets {
+        // Nowhere to copy them: no other tab, no iPod.
+        assert!(!menu(&mut library, target.clone(), MenuFacts::default()).contains(&"copyTo".to_owned()));
+        assert!(menu(&mut library, target.clone(), facts.clone()).contains(&"copyTo".to_owned()));
+        library.input(intent(Intent::ChooseMenu { id: "copyTo".into() }));
+        // The dialog is answered with an iPod: the interface is handed the songs.
+        let output = library.input(intent(Intent::CopyTo {
+            root: "ipod:/nano".into(),
+        }));
+        let sent = output.patches.iter().find_map(|patch| match patch {
+            Patch::MenuAct(MenuAct::SendToIpod { root, tracks }) => Some((root.clone(), tracks.clone())),
+            _ => None,
+        });
+        let (root, sent) = sent.unwrap_or_else(|| panic!("{target:?}"));
+        assert_eq!(root, "r");
+        assert!(sent.contains(&"A/a.mp3".to_owned()), "{target:?}");
+    }
 }
 
 /// The desktop's by what its root is; a browser's once the interface knows it can be written (B5).

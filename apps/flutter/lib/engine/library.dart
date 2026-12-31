@@ -493,6 +493,28 @@ class LibraryModel extends ChangeNotifier {
       if (one.sendsTo.isNotEmpty) one,
   ];
 
+  /// The iPods the songs of the tab in front can be copied to: none but from a folder of this computer.
+  List<ipod.IpodFound> get sendTargets {
+    final from = active?.id;
+    return from != null && ipodTargets.isNotEmpty && ipodCanSendFrom(from) ? ipodTargets : const [];
+  }
+
+  /// The iPod "Copy to…" was last answered with, until its dialog takes it.
+  String? _chosenIpod;
+
+  /// The drive of the iPod chosen in "Copy to…", taken once.
+  String? takeChosenIpod() {
+    final chosen = _chosenIpod;
+    _chosenIpod = null;
+    return chosen;
+  }
+
+  /// "Copy to…" answered: a tab, or an iPod (`ipod:` and its drive), whose songs the engine hands back.
+  Future<void> copyTo(String place) {
+    if (place.startsWith('ipod:')) _chosenIpod = place.substring('ipod:'.length);
+    return send(engine.LibraryIntent.copyTo(root: place));
+  }
+
   /// Where songs sent to Rockbox's library go, as kept from last time.
   Future<ipod.IpodLayout> rockboxLayout() => ipod.rockboxLayout();
 
@@ -669,10 +691,8 @@ class LibraryModel extends ChangeNotifier {
 
     addListener(heard);
     try {
-      // "Send to iPod…" where the tab in front is a folder of this computer and an iPod plugged in
-      // takes songs (as last looked for).
-      final from = active?.id;
-      final sendToIpod = from != null && ipodTargets.isNotEmpty && ipodCanSendFrom(from);
+      // "Copy to…" with no other tab too, where an iPod plugged in takes the songs (as last looked for).
+      final sendToIpod = sendTargets.isNotEmpty;
       await send(
         engine.LibraryIntent.openMenu(
           target: target,

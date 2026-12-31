@@ -16,13 +16,15 @@ import { DEFAULT_COMPILATION_PATTERN, DEFAULT_DROP_PATTERN, DEFAULT_READ_PATTERN
 import { isAudioFile } from "../helpers/formats";
 import { isNoSpace, withoutPath } from "../helpers/land-failure";
 import type { RootWorkspace, TrackMetadata } from "../types";
+import { holdingPage, putAway } from "./background";
 import { coverDataUrl } from "./covers";
-import { t } from "./i18n";
+import { t, tn } from "./i18n";
 import { fileBytes } from "./file-bytes";
 import { ipods, lookForIpods, reloadIpod } from "./ipod";
 import { library } from "./library";
 import { isDesktop } from "./platform";
 import { STORAGE_KEYS, readStored } from "./storage";
+import { showToast } from "./toast";
 import { readBlobTags, readTags, writeTags } from "./tags";
 import { post, uploadToLibrary } from "./sources/service";
 import { act, dispatch, drops, job, onLand } from "./ui-engine/library";
@@ -91,7 +93,7 @@ export function dragEntered(event: DragEvent): void {
 export function dragMoved(event: DragEvent): void {
   if (!carriesFiles(event)) return;
   event.preventDefault();
-  if (event.dataTransfer) event.dataTransfer.dropEffect = drops.here ? "copy" : "none";
+  if (event.dataTransfer) event.dataTransfer.dropEffect = drops.here && takesDrop() ? "copy" : "none";
   dragOver();
 }
 
@@ -157,7 +159,8 @@ export function catchDropsOverDialog(): () => void {
 }
 
 function dragOver(): void {
-  if (dropping.over) return;
+  // Not while songs land with their dialog put away.
+  if (dropping.over || !takesDrop()) return;
   void tellIpods();
   dropping.over = true;
 }
@@ -253,8 +256,16 @@ export function readFromNames(): void {
   act({ type: "readDropNames" });
 }
 
+/** How much of the songs' bytes is in, in percent, the one being uploaded's as it goes: a large file counts for more than a small one. */
+export const dropShare = (): number =>
+  drops.bytesTotal > 0 ? Math.min(100, Math.round(((drops.bytesDone + dropping.bytesSent) / drops.bytesTotal) * 100)) : 0;
+
+/** Closes the dialog; while songs land, only puts it away (lib/background.ts). */
 export function closeDrop(): void {
-  if (drops.busy) return;
+  if (drops.busy) {
+    putAway.drop = true;
+    return;
+  }
   act({ type: "closeDrop" });
   files.clear();
 }
@@ -263,7 +274,17 @@ export function closeDrop(): void {
 export async function confirmDrop(): Promise<void> {
   if (drops.busy) return;
   full.clear();
-  await job((id) => ({ type: "confirmDrop", job: id }));
+  try {
+    await holdingPage(() => job((id) => ({ type: "confirmDrop", job: id })));
+    // Put away, and all of them in: said in a word. Its report, when any was not.
+    const report = drops.report;
+    if (putAway.drop && report && report.failed.length === 0 && !drops.error) {
+      showToast([tn("drop.added", report.added), report.existing ? tn("drop.existing", report.existing) : ""].join(" ").trim());
+      closeDrop();
+    }
+  } finally {
+    putAway.drop = false;
+  }
 }
 
 /**
@@ -308,7 +329,7 @@ onLand(async (effect) => {
       const ipod = target.source.ipod?.path;
       if (!effect.any || !ipod || staged.staged.length === 0) return { type: "sent", count: 0 };
       const { sendFiles } = await import("./sources/ipod");
-      const sent = await sendFiles(ipod, staged.staged);
+      const sent = await sendFiles(ipod, staged.staged, () => undefined);
       await reloadIpod(ipod);
       return { type: "sent", count: sent.length };
     } finally {

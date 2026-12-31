@@ -244,6 +244,15 @@ pub fn read_song(path: &Path, offset_at: &dyn Fn(i64) -> i32) -> Result<Song, Er
     song::song_of(&bytes, stem.as_deref(), stamp).map_err(|why| err(format!("{}: {why}", path.display())))
 }
 
+/// Where a write to an iPod is ([`Device::commit_telling`], [`rockbox::send_telling`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Writing {
+    /// The song about to be copied, by its position among those sent.
+    Song(usize),
+    /// The songs are copied: the covers and the databases are being written.
+    Library,
+}
+
 impl Device {
     /// Adds a song to the databases in memory ([`jackbird_ipod_send::Device::add`]); the file is
     /// copied on [`Device::commit`].
@@ -262,6 +271,11 @@ impl Device {
     /// Writes what [`Device::add`] added and [`Device::remove`] took out: see the module's documentation.
     /// Gives back the backups it kept.
     pub fn commit(&self) -> Result<Vec<PathBuf>, Error> {
+        self.commit_telling(&|_| ())
+    }
+
+    /// [`Device::commit`], telling `tell` where it is.
+    pub fn commit_telling(&self, tell: &dyn Fn(Writing)) -> Result<Vec<PathBuf>, Error> {
         let itunes = itunes(&self.root);
         let itlp = itunes.join("iTunes Library.itlp");
         let staging = itunes.join(".jackbird-staging");
@@ -310,7 +324,7 @@ impl Device {
 
         let result = self
             .stage(&staging)
-            .and_then(|()| self.copy_and_swap(&targets, &backup, &backups.join("Music")));
+            .and_then(|()| self.copy_and_swap(&targets, &backup, &backups.join("Music"), tell));
         let _ = std::fs::remove_dir_all(&staging);
         if result.is_err() {
             // Everything was put back: only empty folders are left.
@@ -373,6 +387,7 @@ impl Device {
         targets: &[(PathBuf, PathBuf)],
         backup: &dyn Fn(&Path) -> PathBuf,
         trash: &Path,
+        tell: &dyn Fn(Writing),
     ) -> Result<(), Error> {
         let music = self.root.join("iPod_Control").join("Music");
         let mut copied: Vec<PathBuf> = Vec::new();
@@ -406,7 +421,8 @@ impl Device {
                 }
             };
         let run = (|| -> Result<(), Error> {
-            for (from, to) in &self.copies {
+            for (index, (from, to)) in self.copies.iter().enumerate() {
+                tell(Writing::Song(index));
                 let to = music.join(to);
                 if to.exists() {
                     return Err(err(format!("{} is already there", to.display())));
@@ -415,6 +431,7 @@ impl Device {
                 std::fs::copy(from, &to).map_err(io(&to))?;
                 sync(&to)?;
             }
+            tell(Writing::Library);
             // The covers' pixels, appended to their files (cut back on a failure).
             let art = artwork_dir(&self.root);
             for (name, bytes) in &self.appends {
