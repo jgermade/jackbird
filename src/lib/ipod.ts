@@ -1,7 +1,8 @@
 // The iPod in the app (the panel, RECORD/2026-11-14.ipod-sync.WIP.md): the iPods plugged in, one
 // opened as a root (lib/sources/ipod.ts), and songs sent to it from the app's folders or taken off
-// it, each asked first in views/ipod-dialog.html. The desktop app only: it reaches the iPod's disk
-// and USB through its commands (src-tauri/src/ipod.rs).
+// it, each asked first in views/ipod-dialog.html. The desktop app reaches the iPod's disk and USB
+// through its commands (src-tauri/src/ipod.rs). A browser that can write a folder sends to an iPod
+// opened in it, one with an `iTunesDB` (RECORD/2026-12-23.ipod-web-writing.WIP.md, B3).
 
 import { showToast } from "./toast";
 import { $reactive, $toRaw } from "jq79";
@@ -16,6 +17,7 @@ import { closeRoot, hydrateRoot } from "./roots";
 import { act } from "./ui-engine/library";
 import { libraryShownFor, loadIpodInfo, preferredLibrary } from "./ipod-info";
 import type { IpodInfo } from "./sources/ipod";
+import type { SongFile, WebWriting } from "./sources/ipod-web-send";
 import { readStored, STORAGE_KEYS, writeStored } from "./storage";
 
 /** What the iPod dialog asks. */
@@ -53,6 +55,8 @@ function storedLayout(): RockboxLayout {
 export const ipods = $reactive({
   /** The iPods plugged in, as last looked for. */
   found: [] as IpodInfo[],
+  /** Whether each iPod opened in a browser can be sent songs, by its root's id, once asked. */
+  web: {} as Record<string, WebWriting>,
   /** Where songs sent to Rockbox's library go (the person's, kept for the next time). */
   rockbox: storedLayout(),
   dialog: null as IpodDialog | null,
@@ -132,6 +136,46 @@ export function ipodRoots(): RootWorkspace[] {
   return $toRaw(library).roots.filter((root) => !!root.source.ipod && !root.source.ipod.web);
 }
 
+/** The iPods opened in a browser. */
+const webIpodRoots = (): RootWorkspace[] => $toRaw(library).roots.filter((root) => !!root.source.ipod?.web);
+
+/** Asks whether each iPod opened in a browser can be sent songs, those not asked yet. */
+export async function checkWebIpods(): Promise<void> {
+  for (const root of webIpodRoots()) {
+    const handle = root.source.ipod?.handle;
+    if (!handle || root.id in $toRaw(ipods).web) continue;
+    const { handleWritableDrive, webWriting } = await import("./sources/ipod-web-send");
+    const { load } = await import("./ipod-db/send");
+    try {
+      const writing = await webWriting(handleWritableDrive(handle), load);
+      ipods.web = { ...$toRaw(ipods).web, [root.id]: writing };
+    } catch (error) {
+      // Asked again the next time one is opened.
+      console.error("jackbird: could not tell whether the iPod can be written", error);
+    }
+  }
+}
+
+/** Whether an iPod opened in a browser can be sent songs, in words, for its sheet. */
+export function webWritingSaid(root: RootWorkspace | null): string {
+  if (!root?.source.ipod?.handle) return t("ipod.sheet.webReadOnly");
+  const writing = ipods.web[root.id];
+  if (!writing) return "";
+  return t(({ yes: "ipod.sheet.writable", nano: "ipod.sheet.webNano", sysinfo: "ipod.sheet.webSysinfo", no: "ipod.sheet.webNot" } as const)[writing]);
+}
+
+/**
+ * The browser's iPods a send can go to, as the dialog lists the desktop's: each told by its root's
+ * id (two drives may share a name). Apple's library only: not while its root shows Rockbox's.
+ */
+const webTargets = (): IpodInfo[] =>
+  webIpodRoots()
+    .filter((root) => $toRaw(ipods).web[root.id] === "yes" && root.source.ipod?.handle && root.source.ipod.library === "apple")
+    .map((root) => ({ path: root.id, name: root.label, writable: true, reason: null, needsSysinfo: false, rockbox: false }));
+
+/** The browser's iPod a send goes to, when it is one. */
+const webTarget = (target: string): RootWorkspace | undefined => webIpodRoots().find((root) => root.id === target);
+
 /** Opens an iPod as a root, or shows it if it is open; reads its SysInfoExtended over USB first when it lacks it. */
 export async function openIpodRoot(info: IpodInfo): Promise<void> {
   const open = ipodRoots().find((root) => root.source.ipod?.path === info.path);
@@ -195,8 +239,12 @@ export function sendLibraryOf(info: IpodInfo): SendLibrary | null {
   return info.writable ? "apple" : null;
 }
 
-/** Whether "Send to iPod" is offered for the active root's songs: an iPod can take them, and they are in a folder of this machine. */
+/**
+ * Whether "Send to iPod" is offered for the active root's songs: an iPod can take them, and they
+ * are in a folder of this machine; in a browser, wherever they are, since the page reads them.
+ */
 export function canSendFrom(root: RootWorkspace | null): boolean {
+  if (!ipodsHere()) return !!root && !root.source.ipod && webTargets().length > 0;
   return !!root && localFolder(root) !== null && ipods.found.some((one) => sendLibraryOf(one) !== null);
 }
 
@@ -204,8 +252,8 @@ export function canSendFrom(root: RootWorkspace | null): boolean {
 export async function askSend(rootId: string, trackIds: string[]): Promise<void> {
   await lookForIpods();
   const root = $toRaw(library).roots.find((one) => one.id === rootId);
-  const targets = ipods.found.filter((one) => sendLibraryOf(one) !== null);
-  const folder = root ? localFolder(root) : null;
+  const targets = ipodsHere() ? ipods.found.filter((one) => sendLibraryOf(one) !== null) : webTargets();
+  const folder = !root ? null : ipodsHere() ? localFolder(root) : root.source.ipod ? null : root.id;
   if (!root || folder === null || targets.length === 0) return;
   const candidates: SendCandidate[] = trackIds
     .map((id) => root.tracks.find((track) => track.id === id))
@@ -233,7 +281,7 @@ function sendingTo(target: IpodInfo, candidates: SendCandidate[]) {
 
 /** The positions of the songs that look like ones on the iPod at `path`, by what its open root lists. */
 function duplicatesOn(path: string, songs: { title: string; artist: string }[]): number[] {
-  const open = ipodRoots().find((root) => root.source.ipod?.path === path);
+  const open = webTarget(path) ?? ipodRoots().find((root) => root.source.ipod?.path === path);
   const existing = (open?.tracks ?? []).map((track) => ({ title: track.metadata.title, artist: track.metadata.artist }));
   return likelyDuplicates(songs, existing);
 }
@@ -270,6 +318,64 @@ export const sendsCompilations = (files: readonly SendCandidate[]): boolean => f
 /** Whether a root folder of the layout that these songs go by is refused (none of Rockbox's): nothing is sent until it is mended. */
 export const rockboxRootRefused = (files: readonly SendCandidate[]): boolean => files.some((song) => rockboxPlaceOf(song).folder === "");
 
+/** A song of an open root as a file to send: the file itself where the browser has it, else fetched. */
+async function songFile(rootId: string, path: string): Promise<SongFile> {
+  const root = $toRaw(library).roots.find((one) => one.id === rootId);
+  if (!root) throw new Error(t("ipod.songGone", { name: path }));
+  const source = root.source;
+  const lastModified = root.tracks.find((track) => track.relativePath === path)?.lastModified ?? Date.now();
+  // A folder's: the file on disk, read only as it is sent.
+  const { FSAAdapter } = await import("@cloudauthn/vfs-sync");
+  if (source.vfs instanceof FSAAdapter) {
+    const { fileOf } = await import("./sources/browser");
+    const file = await fileOf(source.vfs.root, path).catch(() => null);
+    if (file) return { file, name: path, lastModified: file.lastModified };
+  }
+  // A song of the family library as its download gives it: with the tags the person sees.
+  const media =
+    source.kind === "library"
+      ? { url: await (await import("./sources/service")).libraryDownloadUrl(path, source.shelf, source.server), release: () => undefined }
+      : await source.openMedia(path);
+  try {
+    const response = await fetch(media.url);
+    if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
+    return { file: await response.blob(), name: path, lastModified };
+  } finally {
+    media.release();
+  }
+}
+
+/** Holds the page while songs are written: leaving it is asked about. */
+const holdPage = (event: BeforeUnloadEvent): void => event.preventDefault();
+
+/** Sends songs to an iPod opened in a browser, and reads it again (B3). Gives how many went, and how many with their cover. */
+async function sendInBrowser(root: RootWorkspace, files: SendCandidate[]): Promise<{ count: number; covers: number }> {
+  const handle = root.source.ipod?.handle;
+  if (!handle) throw new Error(t("ipod.sheet.webReadOnly"));
+  // First of all: the browser asks for it only straight from the click.
+  const { FSAAdapter } = await import("@cloudauthn/vfs-sync");
+  if (!(await FSAAdapter.fromHandle(handle).ensurePermission())) throw new Error(t("ipod.webRefused"));
+  const [{ handleWritableDrive, sendToWebIpod }, { load }] = await Promise.all([import("./sources/ipod-web-send"), import("./ipod-db/send")]);
+  addEventListener("beforeunload", holdPage);
+  try {
+    const songs: SongFile[] = [];
+    for (const song of files) songs.push(await songFile(song.root, song.path));
+    const { sent } = await sendToWebIpod(handleWritableDrive(handle), await load(), songs);
+    return { count: sent.length, covers: sent.filter((one) => one.cover).length };
+  } finally {
+    removeEventListener("beforeunload", holdPage);
+  }
+}
+
+/** Reads an iPod opened in a browser again, after a send. */
+async function reloadWebIpod(root: RootWorkspace): Promise<void> {
+  const handle = root.source.ipod?.handle;
+  if (!handle) return;
+  const { reopenWebIpod } = await import("./sources/ipod-web");
+  await hydrateRoot(await reopenWebIpod(handle), { rootId: root.id, rootLabel: root.label, setActive: false });
+  void loadIpodInfo(root.id, true);
+}
+
 /** Sends what the dialog lists. */
 export async function confirmSend(): Promise<void> {
   const dialog = ipods.dialog;
@@ -282,7 +388,19 @@ export async function confirmSend(): Promise<void> {
   if (dialog.library === "rockbox" && rockboxRootRefused(files)) return;
   ipods.busy = true;
   ipods.error = "";
+  const web = webTarget(dialog.target);
   try {
+    if (web) {
+      const { count, covers } = await sendInBrowser(web, files);
+      ipods.done = `${tn("ipod.sent", count, { covers })} ${t("ipod.sheet.ejectWeb")}`;
+      library.infoMessage = ipods.done;
+      ipods.dialog = null;
+      // They are on the iPod: a failure to read it again is not the send's.
+      await reloadWebIpod(web).catch((error: unknown) => {
+        library.errorMessage = error instanceof Error ? error.message : String(error);
+      });
+      return;
+    }
     const { sendFiles, sendToRockbox } = await import("./sources/ipod");
     if (dialog.library === "rockbox") {
       const sent = await sendToRockbox(

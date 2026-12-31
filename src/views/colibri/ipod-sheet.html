@@ -16,7 +16,7 @@
 
   const { formatDriveSize, ipodModel, ipodUsage, libraryCounts } = await import("../../helpers/ipod")
   const { t } = await import("../../lib/i18n")
-  const { ejectIpod, ipods, ipodsHere } = await import("../../lib/ipod")
+  const { ejectIpod, ipods, ipodsHere, webWritingSaid } = await import("../../lib/ipod")
   const { driveSize, infoOf, leaveIpodSheet, spaceBar } = await import("../../lib/ipod-info")
   const { preferences } = await import("../../lib/preferences")
   const { activeRoot } = await import("../../lib/workspace")
@@ -55,10 +55,10 @@
     return out
   }
   // Whether it can take songs, as the card's pill: yes, or read only (with why under it).
-  const canWrite = (): boolean => !isWeb() && !!ipods.found.find((one) => one.path === root()?.source.ipod?.path)?.writable
-  // Whether jackbird can send songs to it: the browser only reads; the desktop app as it found it.
+  const canWrite = (): boolean => isWeb() ? ipods.web[root()?.id ?? ""] === "yes" : !!ipods.found.find((one) => one.path === root()?.source.ipod?.path)?.writable
+  // Whether jackbird can send songs to it: in a browser, as it was found when opened (lib/ipod.ts); the desktop app as it found it.
   const writing = (): string => {
-    if (isWeb()) return t("ipod.sheet.webReadOnly")
+    if (isWeb()) return webWritingSaid(root())
     const found = ipods.found.find((one) => one.path === root()?.source.ipod?.path)
     if (!found) return ""
     if (found.writable) return t("ipod.sheet.writable")

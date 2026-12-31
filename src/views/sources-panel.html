@@ -73,7 +73,7 @@
     </div>
   </section>
   <section :if="shownTab() === 'ipod' && ipodPickedHere()" class="row-tab">
-    <p :if="deviceAccess() === 'read'" class="hint">{{ t("sources.ipodWebSafari") }}</p>
+    <p class="hint">{{ deviceAccess() === "read" ? t("sources.ipodWebSafari") : t("sources.ipodWebSend") }}</p>
     <ActionRow :label="t('sources.openIpodWeb')" :sub="t('sources.ipodWebHint')" primary @click="addIpodDrive()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.75" width="11" height="18.5" rx="2" /><rect x="8.5" y="5" width="7" height="5" rx=".75" /><circle cx="12" cy="15.5" r="2.5" /></svg></ActionRow>
   </section>
   <section :if="shownTab() === 'ipod' && !ipodPickedHere()" class="row-tab">
@@ -134,10 +134,10 @@
     </div>
   </section>
 
-  <!-- In a browser: the iPod's drive, picked, opening as a root of its songs, only read (W4). -->
+  <!-- In a browser: the iPod's drive, picked, opening as a root of its songs (W4). -->
   <section :if="shownTab() === 'ipod' && ipodPickedHere()" class="tab">
     <p class="hint">{{ t("sources.ipodWebHint") }}</p>
-    <p :if="deviceAccess() === 'read'" class="hint">{{ t("sources.ipodWebSafari") }}</p>
+    <p class="hint">{{ deviceAccess() === "read" ? t("sources.ipodWebSafari") : t("sources.ipodWebSend") }}</p>
     <div class="keys">
       <Key variant="primary" @click="addIpodDrive()">{{ t("sources.openIpodWeb") }}</Key>
     </div>

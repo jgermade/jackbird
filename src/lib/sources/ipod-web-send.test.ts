@@ -8,7 +8,7 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { instantiate as listing } from "../ipod-db/wasm.ts";
 import { instantiate } from "../ipod-db/send.ts";
-import { appleDoubleOf, backupOf, claimBackups, sendToWebIpod, type DriveEntry, type SongFile, type WritableDrive } from "./ipod-web-send.ts";
+import { appleDoubleOf, backupOf, claimBackups, sendToWebIpod, webWriting, type DriveEntry, type SongFile, type WritableDrive } from "./ipod-web-send.ts";
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const send = await instantiate(readFileSync(here("../ipod-db/send.wasm")));
@@ -160,6 +160,34 @@ describe("sending from the web to an iPod with an iTunesDB", () => {
     const nano = MemoryDrive.of(here("../../../fixtures/ipod/web"));
     await assert.rejects(sendToWebIpod(nano, send, [song("mp3-v23-padded.mp3")], { now: NOW, random }), (error: Error) => error.message.length > 0);
     assert.deepEqual(nano.log, []);
+  });
+});
+
+describe("whether an iPod can be written from the web", () => {
+  const load = async () => send;
+  const never = async () => assert.fail("the send module is not loaded for it");
+
+  it("one with an iTunesDB, as the module says", async () => {
+    assert.equal(await webWriting(video5g(), load), "yes");
+  });
+
+  it("not a nano with a library of its own, nor a drive with no database: without the module", async () => {
+    assert.equal(await webWriting(MemoryDrive.of(here("../../../fixtures/ipod/web")), never), "nano");
+    assert.equal(await webWriting(new MemoryDrive(), never), "no");
+  });
+
+  it("one signed for a GUID its drive does not name is to be opened in the desktop app first; a scheme unknown, no", async () => {
+    const drive = video5g();
+    const path = "iPod_Control/iTunes/iTunesDB";
+    const scheme = (n: number) => {
+      const bytes = drive.files.get(path)!.slice();
+      new DataView(bytes.buffer).setUint16(0x30, n, true);
+      drive.files.set(path, bytes);
+    };
+    scheme(1);
+    assert.equal(await webWriting(drive, load), "sysinfo");
+    scheme(9);
+    assert.equal(await webWriting(drive, load), "no");
   });
 });
 

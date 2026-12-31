@@ -27,8 +27,8 @@ export type WritableDrive = {
   readonly name: string;
   /** A file; null when there is none. */
   file(path: string): Promise<Blob | null>;
-  /** A folder's entries; none when it is not there. */
-  entries(path: string): Promise<DriveEntry[]>;
+  /** A folder's entries; none when it is not there. Their sizes only when asked (a look at each file). */
+  entries(path: string, sizes?: boolean): Promise<DriveEntry[]>;
   /** Makes a folder, and those above it; false when it was there already. */
   makeFolder(path: string): Promise<boolean>;
   /** Writes a whole file, made or replaced, its folders made. */
@@ -88,12 +88,12 @@ export function handleWritableDrive(root: FileSystemDirectoryHandle): WritableDr
   return {
     name: root.name,
     file: async (path) => (await fileHandle(path, false))?.getFile() ?? null,
-    async entries(path) {
+    async entries(path, sizes = false) {
       const dir = await folder(path, false);
       if (!dir) return [];
       const all: DriveEntry[] = [];
       for await (const [name, handle] of (dir as unknown as Iterable).entries()) {
-        const size = handle.kind === "file" ? (await (handle as FileSystemFileHandle).getFile()).size : 0;
+        const size = sizes && handle.kind === "file" ? (await (handle as FileSystemFileHandle).getFile()).size : 0;
         all.push({ name, folder: handle.kind === "directory", size });
       }
       return all;
@@ -128,6 +128,28 @@ export function handleWritableDrive(root: FileSystemDirectoryHandle): WritableDr
 const bytesOf = async (blob: Blob | null): Promise<Uint8Array | null> => (blob ? new Uint8Array(await blob.arrayBuffer()) : null);
 const textOf = async (blob: Blob | null): Promise<string | null> => (blob ? blob.text() : null);
 
+/**
+ * Whether songs can be sent to an iPod from the browser: `yes`; `nano`, one with a library of its
+ * own (`iTunesCDB`, the nano 5G to 7G), until B4; `sysinfo`, one that has to be opened in the
+ * desktop app first, which leaves its `SysInfoExtended` on it; `no`, any other.
+ */
+export type WebWriting = "yes" | "nano" | "sysinfo" | "no";
+
+/** Asks whether the iPod on `drive` can be written, loading the send module only when it may be. */
+export async function webWriting(drive: WritableDrive, load: () => Promise<IpodSend>): Promise<WebWriting> {
+  if (await drive.file(`${ITUNES}/iTunesCDB`)) return "nano";
+  const [sysinfo, extended, db] = await Promise.all([
+    drive.file(`${CONTROL}/Device/SysInfo`).then(textOf),
+    drive.file(`${CONTROL}/Device/SysInfoExtended`).then(textOf),
+    drive.file(`${ITUNES}/iTunesDB`).then(bytesOf)
+  ]);
+  if (!db) return "no";
+  const answer = (await load()).writable({ sysinfo, extended, cdb: null, db, artwork: null, images: [], music: [] });
+  if (answer.writable) return "yes";
+  // `NO_SYSINFO`, crates/ipod-send/src/lib.rs: the words both apps tell this case by.
+  return answer.reason.includes("no SysInfoExtended on the iPod yet") ? "sysinfo" : "no";
+}
+
 /** What the send module reads of a drive, as the desktop's `ipod_sync::open` reads it. */
 export async function readSendDrive(drive: WritableDrive): Promise<SendDrive> {
   const [sysinfo, extended, cdb, db, artwork, images, folders] = await Promise.all([
@@ -136,7 +158,7 @@ export async function readSendDrive(drive: WritableDrive): Promise<SendDrive> {
     drive.file(`${ITUNES}/iTunesCDB`).then(bytesOf),
     drive.file(`${ITUNES}/iTunesDB`).then(bytesOf),
     drive.file(`${IPOD_ARTWORK}/ArtworkDB`).then(bytesOf),
-    drive.entries(IPOD_ARTWORK),
+    drive.entries(IPOD_ARTWORK, true),
     drive.entries(MUSIC)
   ]);
   const music = await Promise.all(

@@ -85,6 +85,8 @@ export async function openFolder(server?: ServiceClient, options: { ipod?: boole
       const { preferredLibrary } = await import("./ipod-info");
       await hydrateRoot(await preferredLibrary(source), { groupingMode: "wizard" });
       library.infoMessage = t("ipod.openedWeb");
+      // Whether songs can be sent to it (imported here: lib/ipod.ts imports this).
+      void import("./ipod").then((ipod) => ipod.checkWebIpods());
     } else if (source) {
       await hydrateRoot(source, {});
       // A folder the browser can only read (lib/sources/picked.ts): said once it is open.

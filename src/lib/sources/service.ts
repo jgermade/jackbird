@@ -351,9 +351,9 @@ export async function librarySource(client: ServiceClient = current, shared?: Sh
 }
 
 /** Where a song of the library (on a shelf, one's own when none) is downloaded, with its tags. */
-export async function libraryDownloadUrl(path: string, shelf?: number): Promise<string> {
-  const grant = current.usesToken ? `&t=${encodeURIComponent(await current.mediaToken())}` : "";
-  return `${current.address}/api/library/download?${inShelf(path, shelf)}${grant}`;
+export async function libraryDownloadUrl(path: string, shelf?: number, client: ServiceClient = current): Promise<string> {
+  const grant = client.usesToken ? `&t=${encodeURIComponent(await client.mediaToken())}` : "";
+  return `${client.address}/api/library/download?${inShelf(path, shelf)}${grant}`;
 }
 
 /** Other tags brought with a song's audio (until F3 makes them someone's own). */
