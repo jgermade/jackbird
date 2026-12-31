@@ -33,9 +33,19 @@ Future<void> _showOver(BuildContext context, Widget dialog) {
 
 /// Asks before sending `tracks` of the tab `root` to an iPod (the page's `askSend`): the iPods
 /// looked for first; none that takes songs, nothing opens.
-Future<void> showIpodSend(BuildContext context, LibraryModel model, String root, List<String> tracks) async {
+/// `to`, the drive of the one "Copy to…" was answered with, is the only one offered.
+Future<void> showIpodSend(
+  BuildContext context,
+  LibraryModel model,
+  String root,
+  List<String> tracks, {
+  String? to,
+}) async {
   await model.lookForIpods();
-  final targets = model.ipodTargets;
+  final targets = [
+    for (final one in model.ipodTargets)
+      if (to == null || one.path == to) one,
+  ];
   if (targets.isEmpty || tracks.isEmpty || !context.mounted) return;
   final layout = await model.rockboxLayout();
   ipod.IpodSendPlan? plan;

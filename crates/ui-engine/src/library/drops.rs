@@ -181,6 +181,9 @@ pub struct DropView {
     pub error: Option<Text>,
 }
 
+/// How the interface names an iPod "Copy to…" is answered with: this, then its own name for it.
+const IPOD_PLACE: &str = "ipod:";
+
 /// A tab "Copy to…" offers.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -467,6 +470,16 @@ impl Library {
         let Some((from, tracks, _)) = self.drops.copy.take() else {
             return;
         };
+        // An iPod, by its drive's path: one the interface lists, whether or not it is a tab. Its
+        // dialog is the interface's.
+        if to.starts_with(IPOD_PLACE) {
+            self.events
+                .push(super::Patch::MenuAct(super::menus::MenuAct::SendToIpod {
+                    root: from,
+                    tracks,
+                }));
+            return;
+        }
         if self.dropping() || to == from {
             return;
         }

@@ -9,11 +9,17 @@
   // At the right and as wide always (20rem; on a phone across it, within the app's margin): `place` "top" under Deck's top (how
   // far down it ends in --toast-top, views/app.html), "bottom" over Colibrí's player (--toast-lift)
   // (the owner, 2026-12-17).
+  //
+  // Over them all, the copies going on with their dialog put away (lib/background.ts; the owner,
+  // 2026-12-31): each stays until it is done, with no × of its own; a click opens its dialog again.
   type Props = { place?: "top" | "bottom" }
   const { toast, hideToast } = await import("../lib/toast")
   const { library } = await import("../lib/library")
   const { t } = await import("../lib/i18n")
   const Reel = await import("./look-busy.html")
+  const { putAway } = await import("../lib/background")
+  const { drops, dropShare } = await import("../lib/dropping")
+  const { ipods, ipodStepSaid } = await import("../lib/ipod")
   // The last renaming can be undone from its own notice (lib/rename.ts): its Undo key, beside its ×.
   const { renaming, undoRenaming } = await import("../lib/rename")
   const undoable = (message: string | null): boolean => renaming.undo > 0 && !!message && message === renaming.undoNotice
@@ -31,6 +37,14 @@
 </script>
 
 <div class="toasts" :class="place === 'top' ? 'at-top' : 'at-bottom'">
+  <button :if="putAway.ipod && ipods.busy && ipods.dialog" type="button" class="toast copy" :title="t('copy.show')" @click="putAway.ipod = false">
+    <span class="copy-head"><span class="copy-text">{{ ipodStepSaid() }}</span><span :if="ipods.progress" class="copy-share">{{ ipods.progress.percent }} %</span></span>
+    <span :if="ipods.progress" class="copy-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="ipods.progress.percent" :aria-label="t('ipod.progress')"><span class="copy-fill" :style="`width: ${ipods.progress.percent}%`"></span></span>
+  </button>
+  <button :if="putAway.drop && drops.busy" type="button" class="toast copy" :title="t('copy.show')" @click="putAway.drop = false">
+    <span class="copy-head"><span class="copy-text">{{ t("copy.going", { name: drops.target?.label ?? "", done: drops.done, total: drops.songs.data.length }) }}</span><span class="copy-share">{{ dropShare() }} %</span></span>
+    <span class="copy-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="dropShare()" :aria-label="t('drop.progress')"><span class="copy-fill" :style="`width: ${dropShare()}%`"></span></span>
+  </button>
   <p :if="library.restoring" class="toast notice" role="status"><Reel :size="14" /> {{ t("library.restoring") }}</p>
   <p :if="library.errorMessage" class="toast notice bad" role="alert"><span class="notice-text">{{ library.errorMessage }}</span><button :if="undoable(library.errorMessage)" type="button" class="undo" :disabled="library.saving" @click="undoRenaming()">{{ t("rename.undo") }}</button><button type="button" class="dismiss" :aria-label="t('library.dismiss')" :title="t('library.dismiss')" @click="library.errorMessage = null"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7" /></svg></button></p>
   <p :if="library.infoMessage" class="toast notice" role="status"><span class="notice-text">{{ library.infoMessage }}</span><button :if="undoable(library.infoMessage)" type="button" class="undo" :disabled="library.saving" @click="undoRenaming()">{{ t("rename.undo") }}</button><button type="button" class="dismiss" :aria-label="t('library.dismiss')" :title="t('library.dismiss')" @click="library.infoMessage = null"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7" /></svg></button></p>
@@ -72,6 +86,15 @@
     animation: toast-in var(--mm-duration) var(--mm-ease);
   }
   .said { display: contents; }
+  /* A copy going on: how far it is, over its bar. */
+  .copy { display: grid; gap: var(--mm-space-1); border-left: 3px solid var(--mm-accent); }
+  .copy-head { display: flex; gap: var(--mm-space-3); min-width: 0; }
+  .copy-text { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .copy-share { flex: none; color: var(--mm-fg-muted); font-variant-numeric: tabular-nums; }
+  .copy-bar { display: block; height: .25rem; overflow: hidden; border-radius: var(--mm-radius-full); background: var(--mm-sunken); }
+  .copy-fill { display: block; height: 100%; border-radius: inherit; background: var(--mm-accent); transition: width var(--mm-duration) var(--mm-ease); }
+  .copy:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 1px; }
+  @media (hover: hover) { .copy:hover { background: color-mix(in srgb, var(--mm-hover) 60%, var(--mm-surface)); } }
   /* A notice: its words on the left, its × on the right; an error in the bad colour. */
   .notice { display: flex; align-items: center; gap: var(--mm-space-2); margin: 0; padding-right: var(--mm-space-2); text-align: left; cursor: default; }
   /* Its kind on its left edge (Deck's notices had it, the owner, 2026-12-17): a word or the session

@@ -117,6 +117,11 @@ fn free(path: PathBuf, taken: &[PathBuf]) -> PathBuf {
 /// is refused sends none, and on a failure, what this send copied is removed, and the folders it
 /// made if they are left empty.
 pub fn send(drive: &Path, songs: &[Outgoing]) -> Result<Vec<String>, Error> {
+    send_telling(drive, songs, &|_| ())
+}
+
+/// [`send`], telling `tell` each song about to be copied.
+pub fn send_telling(drive: &Path, songs: &[Outgoing], tell: &dyn Fn(crate::Writing)) -> Result<Vec<String>, Error> {
     for song in songs {
         root_folder(drive, &song.root, "")?;
         if !plain(&song.to) {
@@ -126,7 +131,8 @@ pub fn send(drive: &Path, songs: &[Outgoing]) -> Result<Vec<String>, Error> {
     let mut placed: Vec<PathBuf> = Vec::new();
     let mut made: Vec<PathBuf> = Vec::new();
     let outcome = (|| -> Result<(), Error> {
-        for song in songs {
+        for (index, song) in songs.iter().enumerate() {
+            tell(crate::Writing::Song(index));
             let extension = Path::new(&song.to)
                 .extension()
                 .map(|e| e.to_string_lossy().into_owned())

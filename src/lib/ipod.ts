@@ -8,8 +8,10 @@ import { showToast } from "./toast";
 import { $reactive, $toRaw } from "jq79";
 import { parseSaved } from "../helpers/instance";
 import { DEFAULT_ROCKBOX_LAYOUT, isRockboxSendable, isSendable, likelyDuplicates, rockboxPlace, rockboxShown, sendableTo, type RockboxLayout, type SendCandidate, type SendLibrary } from "../helpers/ipod";
+import { ipodShare, type IpodProgress, type IpodStep } from "../helpers/ipod-progress";
 import { isCompilation } from "../helpers/metadata";
 import type { RootWorkspace } from "../types";
+import { holdingPage, putAway } from "./background";
 import { t, tn } from "./i18n";
 import { library } from "./library";
 import { isDesktop, isPhone } from "./platform";
@@ -26,14 +28,12 @@ import { readStored, STORAGE_KEYS, writeStored } from "./storage";
 export type IpodDialog =
   | {
       mode: "send";
-      /** The iPods it can go to, the first chosen. */
-      targets: IpodInfo[];
+      /** The iPod they go to, and what it is called. */
       target: string;
-      /** The library of the chosen iPod they go to: the one its root shows (Rockbox's: C2). */
+      name: string;
+      /** The library of the iPod they go to: the one its root shows (Rockbox's: C2). */
       library: SendLibrary;
-      /** Every song of the selection, with where each library would take it. */
-      candidates: SendCandidate[];
-      /** The files that go to the chosen iPod's library, of the app's open folders. */
+      /** The files that go to the iPod's library, of the app's open folders. */
       files: SendCandidate[];
       /** The positions of those that look like songs the iPod has (left out unless the person keeps them). */
       duplicates: number[];
@@ -63,6 +63,8 @@ export const ipods = $reactive({
   rockbox: storedLayout(),
   dialog: null as IpodDialog | null,
   busy: false,
+  /** Where the write under way is, and how much of it is done in percent; null when none is, or nothing is known of it yet. */
+  progress: null as (IpodProgress & { percent: number }) | null,
   error: "",
   /** What the last send or removal did, said once. */
   done: ""
@@ -242,21 +244,33 @@ export function sendLibraryOf(info: IpodInfo): SendLibrary | null {
 }
 
 /**
- * Whether "Send to iPod" is offered for the active root's songs: an iPod can take them, and they
- * are in a folder of this machine; in a browser, wherever they are, since the page reads them.
+ * The iPods a root's songs can be sent to ("Copy to…"): those that take songs, for a folder of this
+ * machine; in a browser, wherever the songs are, since the page reads them.
  */
-export function canSendFrom(root: RootWorkspace | null): boolean {
-  if (!ipodsHere()) return !!root && !root.source.ipod && webTargets().length > 0;
-  return !!root && localFolder(root) !== null && ipods.found.some((one) => sendLibraryOf(one) !== null);
+export function sendTargets(root: RootWorkspace | null): IpodInfo[] {
+  if (!root) return [];
+  if (!ipodsHere()) return root.source.ipod ? [] : webTargets();
+  return localFolder(root) === null ? [] : ipods.found.filter((one) => sendLibraryOf(one) !== null);
 }
 
-/** Asks before sending songs of a root to an iPod. */
-export async function askSend(rootId: string, trackIds: string[]): Promise<void> {
+/** Why an iPod opened in a browser cannot take songs of `from`, for "Copy to…". */
+export function webIpodRefusal(root: RootWorkspace, from: RootWorkspace | null): string {
+  if (from?.source.ipod) return t("copy.ipodFromIpod");
+  if (root.source.ipod?.library !== "apple") return t("copy.ipodRockbox");
+  return webWritingSaid(root) || t("copy.ipodChecking");
+}
+
+/** Asks before sending songs of a root to the iPod at `to`. One write at a time: the one going is shown instead. */
+export async function askSend(rootId: string, trackIds: string[], to: string): Promise<void> {
+  if (ipods.busy) {
+    putAway.ipod = false;
+    return;
+  }
   await lookForIpods();
   const root = $toRaw(library).roots.find((one) => one.id === rootId);
-  const targets = ipodsHere() ? ipods.found.filter((one) => sendLibraryOf(one) !== null) : webTargets();
-  const folder = !root ? null : ipodsHere() ? localFolder(root) : root.source.ipod ? null : root.id;
-  if (!root || folder === null || targets.length === 0) return;
+  const target = sendTargets(root ?? null).find((one) => one.path === to);
+  if (!root || !target) return;
+  const folder = ipodsHere() ? localFolder(root)! : root.id;
   const candidates: SendCandidate[] = trackIds
     .map((id) => root.tracks.find((track) => track.id === id))
     .filter((track) => !!track)
@@ -271,7 +285,7 @@ export async function askSend(rootId: string, trackIds: string[]): Promise<void>
       rockbox: isRockboxSendable(track.relativePath)
     }));
   ipods.error = "";
-  ipods.dialog = { mode: "send", targets, candidates, keepDuplicates: false, ...sendingTo(targets[0], candidates) };
+  ipods.dialog = { mode: "send", name: target.name, keepDuplicates: false, ...sendingTo(target, candidates) };
 }
 
 /** What a send to `target` takes of `candidates`: its library, the files, the ones it seems to have already, and how many stay out. */
@@ -286,14 +300,6 @@ function duplicatesOn(path: string, songs: { title: string; artist: string }[]):
   const open = webTarget(path) ?? ipodRoots().find((root) => root.source.ipod?.path === path);
   const existing = (open?.tracks ?? []).map((track) => ({ title: track.metadata.title, artist: track.metadata.artist }));
   return likelyDuplicates(songs, existing);
-}
-
-/** Chooses another iPod to send to. */
-export function chooseTarget(path: string): void {
-  const dialog = ipods.dialog;
-  if (dialog?.mode !== "send") return;
-  const target = dialog.targets.find((one) => one.path === path);
-  if (target) ipods.dialog = { ...dialog, ...sendingTo(target, dialog.candidates) };
 }
 
 /** The files a send will take, the duplicates left out unless kept. */
@@ -347,8 +353,22 @@ async function songFile(rootId: string, path: string): Promise<SongFile> {
   }
 }
 
-/** Holds the page while songs are written: leaving it is asked about. */
-const holdPage = (event: BeforeUnloadEvent): void => event.preventDefault();
+/** The steps of a send: a browser's, the desktop app's to Apple's library, and to Rockbox's. */
+const SEND_STEPS = { web: ["read", "prepare", "copy", "finish"], apple: ["prepare", "copy", "finish"], rockbox: ["copy"] } satisfies Record<string, IpodStep[]>;
+
+/**
+ * Tells the dialog where a write with `steps` is. Changed only when what it shows does; then waits
+ * a moment, for the page to draw it before what comes next holds it.
+ */
+const progressOf = (steps: readonly IpodStep[]) => (now: IpodProgress): Promise<void> | void => {
+  // One told after the write ended (the desktop's come apart from its answer).
+  if (!ipods.busy) return;
+  const percent = ipodShare(steps, now);
+  const last = $toRaw(ipods).progress;
+  if (last && last.percent === percent && last.step === now.step && last.at === now.at) return;
+  ipods.progress = { ...now, percent };
+  return new Promise((resolve) => setTimeout(resolve));
+};
 
 /** What writing to an iPod opened in a browser goes through: its drive, the send module, and SQLite for a nano. */
 type WebWriter = [drive: WritableDrive, send: IpodSend, loadSqlite: () => Promise<LibrarySqlite>];
@@ -361,12 +381,7 @@ async function writeInBrowser<T>(root: RootWorkspace, run: (writer: WebWriter) =
   const { FSAAdapter } = await import("@cloudauthn/vfs-sync");
   if (!(await FSAAdapter.fromHandle(handle).ensurePermission())) throw new Error(t("ipod.webRefused"));
   const [{ handleWritableDrive }, { load }, { loadLibrarySqlite }] = await Promise.all([import("./sources/ipod-web-send"), import("./ipod-db/send"), import("./ipod-db/library")]);
-  addEventListener("beforeunload", holdPage);
-  try {
-    return await run([handleWritableDrive(handle), await load(), loadLibrarySqlite]);
-  } finally {
-    removeEventListener("beforeunload", holdPage);
-  }
+  return holdingPage(async () => run([handleWritableDrive(handle), await load(), loadLibrarySqlite]));
 }
 
 /** Sends songs to an iPod opened in a browser (B3). Gives how many went, and how many with their cover. */
@@ -374,8 +389,13 @@ const sendInBrowser = (root: RootWorkspace, files: SendCandidate[]): Promise<{ c
   writeInBrowser(root, async ([drive, send, loadSqlite]) => {
     const { sendToWebIpod } = await import("./sources/ipod-web-send");
     const songs: SongFile[] = [];
-    for (const song of files) songs.push(await songFile(song.root, song.path));
-    const { sent } = await sendToWebIpod(drive, send, songs, loadSqlite);
+    const tell = progressOf(SEND_STEPS.web);
+    for (const [index, song] of files.entries()) {
+      await tell({ step: "read", at: index + 1, total: files.length, name: song.title, done: index / files.length });
+      songs.push(await songFile(song.root, song.path));
+    }
+    // Said by their titles, as the dialog lists them.
+    const { sent } = await sendToWebIpod(drive, send, songs, loadSqlite, { tell: (now) => tell({ ...now, name: files[now.at - 1]?.title ?? now.name }) });
     return { count: sent.length, covers: sent.filter((one) => one.cover).length };
   });
 
@@ -395,7 +415,8 @@ const removeInBrowser = (root: RootWorkspace, paths: string[]): Promise<number> 
 /** Reads an iPod opened in a browser again, after a send or a removal. */
 async function reloadWebIpod(root: RootWorkspace): Promise<void> {
   const handle = root.source.ipod?.handle;
-  if (!handle) return;
+  // Its tab may have been closed while it was written.
+  if (!handle || !webTarget(root.id)) return;
   try {
     const { reopenWebIpod } = await import("./sources/ipod-web");
     await hydrateRoot(await reopenWebIpod(handle), { rootId: root.id, rootLabel: root.label, setActive: false });
@@ -405,6 +426,10 @@ async function reloadWebIpod(root: RootWorkspace): Promise<void> {
     library.errorMessage = error instanceof Error ? error.message : String(error);
   }
 }
+
+/** The desktop app's progress, told by each song's position among `files`. */
+const desktopProgress = (steps: readonly IpodStep[], files: readonly SendCandidate[]) => (now: { step: IpodStep; at: number }): void =>
+  void progressOf(steps)({ step: now.step, at: now.at, total: files.length, name: files[now.at - 1]?.title ?? "", done: now.at > 0 ? (now.at - 1) / files.length : 0 });
 
 /** Sends what the dialog lists. */
 export async function confirmSend(): Promise<void> {
@@ -418,6 +443,7 @@ export async function confirmSend(): Promise<void> {
   if (dialog.library === "rockbox" && rockboxRootRefused(files)) return;
   ipods.busy = true;
   ipods.error = "";
+  ipods.progress = null;
   const web = webTarget(dialog.target);
   try {
     if (web) {
@@ -435,11 +461,12 @@ export async function confirmSend(): Promise<void> {
         files.map((song) => {
           const place = rockboxPlaceOf(song);
           return { root: song.root, path: song.path, folder: place.folder, to: place.path };
-        })
+        }),
+        desktopProgress(SEND_STEPS.rockbox, files)
       );
       ipods.done = tn("ipod.sentRockbox", sent.length);
     } else {
-      const sent = await sendFiles(dialog.target, files.map(({ root, path }) => ({ root, path })));
+      const sent = await sendFiles(dialog.target, files.map(({ root, path }) => ({ root, path })), desktopProgress(SEND_STEPS.apple, files));
       const covers = sent.filter((one) => one.cover).length;
       ipods.done = tn("ipod.sent", sent.length, { covers });
     }
@@ -450,6 +477,9 @@ export async function confirmSend(): Promise<void> {
     ipods.error = error instanceof Error ? error.message : String(error);
   } finally {
     ipods.busy = false;
+    ipods.progress = null;
+    // Put away, one that failed comes back to say why.
+    putAway.ipod = false;
   }
 }
 
@@ -460,6 +490,10 @@ export const canRemoveInBrowser = (root: RootWorkspace | null): boolean => !!roo
 export function askRemove(rootId: string, trackIds: string[]): void {
   const root = $toRaw(library).roots.find((one) => one.id === rootId);
   if (!root?.source.ipod || trackIds.length === 0) return;
+  if (ipods.busy) {
+    putAway.ipod = false;
+    return;
+  }
   const first = root.tracks.find((track) => track.id === trackIds[0]);
   ipods.error = "";
   ipods.dialog = {
@@ -479,6 +513,7 @@ export async function confirmRemove(): Promise<void> {
   if (!root || !ipod) return;
   ipods.busy = true;
   ipods.error = "";
+  ipods.progress = null;
   try {
     if (ipod.web) {
       const removed = await removeInBrowser(root, dialog.paths);
@@ -503,12 +538,24 @@ export async function confirmRemove(): Promise<void> {
     ipods.error = error instanceof Error ? error.message : String(error);
   } finally {
     ipods.busy = false;
+    ipods.progress = null;
+    // Put away, one that failed comes back to say why.
+    putAway.ipod = false;
   }
 }
 
-/** Closes the dialog. */
+/** Closes the dialog; while songs are written, only puts it away (lib/background.ts). */
 export function closeIpodDialog(): void {
-  if (!ipods.busy) ipods.dialog = null;
+  if (ipods.busy) putAway.ipod = true;
+  else ipods.dialog = null;
+}
+
+/** Where the write under way is, in words. */
+export function ipodStepSaid(): string {
+  const now = ipods.progress;
+  const sending = ipods.dialog?.mode === "send";
+  if (sending && now) return t(`ipod.step.${now.step}`, { at: now.at, total: now.total });
+  return t(sending ? "ipod.step.start" : "ipod.step.finish");
 }
 
 /** The dialog's title. */

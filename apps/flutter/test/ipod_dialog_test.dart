@@ -13,6 +13,7 @@ import 'package:jackbird/main.dart';
 import 'package:jackbird/src/rust/api/ipod.dart';
 import 'package:jackbird/src/rust/api/library.dart';
 import 'package:jackbird/src/rust/api/library_wire.dart';
+import 'package:jackbird/src/rust/api/wire.dart' as wire;
 import 'package:jackbird/src/rust/frb_generated.dart';
 
 import 'library_fixtures.dart';
@@ -80,6 +81,8 @@ List<LibraryPatch> folderTab() => [
   ),
   const LibraryPatch.shelf(ShelfPatch(root: 'a', rows: rows)),
 ];
+
+const _nothing = wire.Text(key: 'common.none', params: {}, texts: {});
 
 void main() {
   final lib = Platform.environment['JACKBIRD_RUST_LIB'];
@@ -250,6 +253,37 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('ipod-remove-cancel')));
     await tester.pumpAndSettle();
     expect(model.removedFromIpod, hasLength(1));
+  }, skip: lib == null);
+
+  testWidgets('"Copy to…" lists the iPods plugged in, and the one chosen is sent the songs', (tester) async {
+    final model = await draw(tester, ipods: [plugged('/media/jo/NANO', 'NANO'), plugged('/media/jo/OTHER', 'OTHER')]);
+    await model.lookForIpods();
+    model.apply([
+      LibraryPatch.copy(
+        CopyView(
+          open: true,
+          label: _nothing,
+          tabs: const [
+            CopyTab(id: 'b', label: 'B', kind: TargetKind.folder),
+            CopyTab(id: 'nano', label: 'NANO', kind: TargetKind.ipod),
+          ],
+        ),
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('copy-to:b')), findsOneWidget);
+    expect(find.byKey(const ValueKey('copy-to:nano')), findsNothing, reason: 'its tab is the iPod below');
+    expect(find.byKey(const ValueKey('copy-to:ipod:/media/jo/NANO')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('copy-to:ipod:/media/jo/OTHER')));
+    expect(model.sent.whereType<LibraryIntent_CopyTo>().single.root, 'ipod:/media/jo/OTHER');
+    // The engine closes it and hands the songs back.
+    model.apply([LibraryPatch.copy(CopyView(open: false, label: _nothing, tabs: const []))]);
+    await tester.pumpAndSettle();
+    await ask(tester, model, const MenuAct.sendToIpod(root: 'a', tracks: ['a/1.mp3']));
+    expect(find.text('TO'), findsNothing, reason: 'the one chosen alone');
+    await tester.tap(find.byKey(const ValueKey('ipod-send')));
+    await tester.pumpAndSettle();
+    expect(model.sentToIpod.single.$2, '/media/jo/OTHER');
   }, skip: lib == null);
 
   testWidgets("copying asked: the iPods looked for, so an iPod's tab can be offered", (tester) async {

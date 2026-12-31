@@ -360,6 +360,28 @@ pub struct SentJson {
     cover: bool,
 }
 
+/// Where a send is, for the interface's bar: its step, and the song at hand (from 1; 0 for none).
+#[derive(Clone, Serialize)]
+pub struct SendStep {
+    /// `prepare`, `copy` or `finish`.
+    step: &'static str,
+    at: usize,
+}
+
+/// Tells `channel` where a write is.
+fn telling(channel: &Channel<SendStep>) -> impl Fn(jackbird_ipod_sync::Writing) + '_ {
+    use jackbird_ipod_sync::Writing;
+    move |writing| {
+        let _ = channel.send(match writing {
+            Writing::Song(index) => SendStep {
+                step: "copy",
+                at: index + 1,
+            },
+            Writing::Library => SendStep { step: "finish", at: 0 },
+        });
+    }
+}
+
 /// Sends files of the app's open folders (or the installed service's) to the iPod at `path` (its master playlist, and
 /// `playlist` when named), with their covers: MP3s only. All or nothing.
 #[tauri::command]
@@ -368,6 +390,7 @@ pub async fn ipod_send(
     path: String,
     files: Vec<FileRef>,
     playlist: Option<String>,
+    channel: Channel<SendStep>,
 ) -> Answer<Vec<SentJson>> {
     let root = ipod_at(&path)?;
     let mut resolved = Vec::new();
@@ -389,7 +412,11 @@ pub async fn ipod_send(
             .map_or(0, |d| d.as_secs() as i64);
         let offset = jackbird_ipod_sync::local_offset(now);
         let mut sent = Vec::new();
-        for (name, file) in resolved {
+        for (index, (name, file)) in resolved.into_iter().enumerate() {
+            let _ = channel.send(SendStep {
+                step: "prepare",
+                at: index + 1,
+            });
             let song = jackbird_ipod_sync::read_song(&file, &jackbird_ipod_sync::local_offset).map_err(sync_failure)?;
             let cover = jackbird_ipod_sync::read_cover(&file);
             let added = device
@@ -407,7 +434,7 @@ pub async fn ipod_send(
                 cover: added.artwork_id.is_some(),
             });
         }
-        device.commit().map_err(sync_failure)?;
+        device.commit_telling(&telling(&channel)).map_err(sync_failure)?;
         Ok(sent)
     })
     .await
@@ -431,6 +458,7 @@ pub async fn ipod_rockbox_send(
     roots: State<'_, Roots>,
     path: String,
     files: Vec<RockboxFileRef>,
+    channel: Channel<SendStep>,
 ) -> Answer<Vec<SentJson>> {
     let drive = ipod_at(&path)?;
     if !drive.join(".rockbox").is_dir() {
@@ -454,7 +482,8 @@ pub async fn ipod_rockbox_send(
         names.push(file.path);
     }
     blocking(move || {
-        let placed = jackbird_ipod_sync::rockbox::send(&drive, &songs).map_err(sync_failure)?;
+        let placed =
+            jackbird_ipod_sync::rockbox::send_telling(&drive, &songs, &telling(&channel)).map_err(sync_failure)?;
         Ok(names
             .into_iter()
             .zip(placed)

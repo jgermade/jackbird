@@ -118,7 +118,7 @@ class _DialogHostState extends State<DialogHost> {
           // Whether an iPod's tab can take songs is known once the iPods are looked for.
           unawaited(model.lookForIpods());
         case MenuAct_SendToIpod(:final root, :final tracks):
-          unawaited(showIpodSend(context, model, root, tracks));
+          unawaited(showIpodSend(context, model, root, tracks, to: model.takeChosenIpod()));
         case MenuAct_RemoveFromIpod(:final root, :final tracks):
           unawaited(showIpodRemove(context, model, root, tracks));
         case MenuAct_Adopt():
@@ -443,7 +443,9 @@ class PlaylistDialog extends StatelessWidget {
   }
 }
 
-/// "Copy to…": the other tabs, each with what it is, or why it cannot take songs.
+/// "Copy to…": the other tabs, each with what it is, or why it cannot take songs; and the iPods
+/// plugged in that take the tab's songs, open or not (the page's `copyPlaces`), whose own dialog
+/// sends them.
 class CopyDialog extends StatelessWidget {
   const CopyDialog({super.key, required this.model});
   final LibraryModel model;
@@ -454,6 +456,19 @@ class CopyDialog extends StatelessWidget {
     if (view == null) return const SizedBox.shrink();
     final tone = context.tone;
     void close() => model.send(const engine.LibraryIntent.closeCopy());
+    final ipods = model.sendTargets;
+    final places = [
+      for (final tab in view.tabs)
+        // An iPod's tab goes as the iPod it is, below.
+        if (ipods.isEmpty || tab.kind != TargetKind.ipod)
+          (
+            id: tab.id,
+            label: tab.label,
+            open: tab.kind != null,
+            what: tab.kind != null ? words('copy.kind.${tab.kind!.name}') : (tab.why == null ? '' : say(tab.why!)),
+          ),
+      for (final one in ipods) (id: 'ipod:${one.path}', label: one.name, open: true, what: words('copy.kind.ipod')),
+    ];
     return DialogFrame(
       key: const ValueKey('copy-dialog'),
       eyebrow: words('copy.eyebrow', {'name': say(view.label)}),
@@ -463,25 +478,20 @@ class CopyDialog extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final tab in view.tabs)
+          for (final place in places)
             Opacity(
-              opacity: tab.kind == null ? .55 : 1,
+              opacity: place.open ? 1 : .55,
               child: GestureDetector(
-                key: ValueKey('copy-to:${tab.id}'),
+                key: ValueKey('copy-to:${place.id}'),
                 behavior: HitTestBehavior.opaque,
-                onTap: tab.kind == null ? null : () => model.send(engine.LibraryIntent.copyTo(root: tab.id)),
+                onTap: place.open ? () => model.copyTo(place.id) : null,
                 child: Padding(
                   padding: EdgeInsets.symmetric(vertical: context.rem(DeckRem.space2)),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(tab.label, style: DeckText.sans(context, weight: DeckType.weightBold)),
-                      Text(
-                        tab.kind != null
-                            ? words('copy.kind.${tab.kind!.name}')
-                            : (tab.why == null ? '' : say(tab.why!)),
-                        style: DeckText.sans(context, color: tone.fgMuted),
-                      ),
+                      Text(place.label, style: DeckText.sans(context, weight: DeckType.weightBold)),
+                      Text(place.what, style: DeckText.sans(context, color: tone.fgMuted)),
                     ],
                   ),
                 ),

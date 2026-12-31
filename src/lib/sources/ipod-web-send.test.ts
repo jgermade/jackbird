@@ -152,6 +152,16 @@ describe("sending from the web to an iPod with an iTunesDB", () => {
     assert.ok(drive.log.includes("truncate iPod_Control/Artwork/F1010_1.ithmb 288"), drive.log.join("\n"));
   });
 
+  it("tells where it is: each song prepared, then copied, then the databases", async () => {
+    const told: string[] = [];
+    const tell = ({ step, at, total, done }: { step: string; at: number; total: number; done: number }) => {
+      assert.ok(done >= 0 && done < 1);
+      told.push(`${step} ${at}/${total}`);
+    };
+    await sendToWebIpod(video5g(), send, [song("m4a-faststart-padded.m4a"), song("mp3-v23-padded.mp3")], noSqlite, { now: NOW, random, tell });
+    assert.deepEqual(told, ["prepare 1/2", "prepare 2/2", "copy 1/2", "copy 2/2", "finish 0/0"]);
+  });
+
   it("stops before writing anything when a song cannot be added", async () => {
     const drive = video5g();
     const broken: SongFile = { file: new Blob(["not a song"]), name: "x.mp3", lastModified: 0 };
