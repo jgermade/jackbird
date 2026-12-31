@@ -50,6 +50,8 @@ This document describes the technical stack and codebase architecture implemente
 - **Web Audio API**: the player's audio element goes through an `AnalyserNode` on its way to the
   speakers, for the display's spectrum analyser (above 640px wide), in an `AudioContext` at the
   device's rate with `latencyHint: "playback"`; the bands span 40 Hz–16 kHz whatever the rate.
+- **SQLite in the page**: SQLite's own build (`@sqlite.org/sqlite-wasm`, pinned), loaded only to
+  send songs to an iPod nano (5th to 7th generation) from the browser.
 - **Tagging**: jackbird's own tag crates in `crates/` (below), with no tag dependency, built
   for the web as WebAssembly (`crates/tags-wasm`, no bindings crate: a few exports over two
   buffers and ~80 lines of hand-written glue in `src/lib/tags/wasm.ts`). The module (~100 KB,

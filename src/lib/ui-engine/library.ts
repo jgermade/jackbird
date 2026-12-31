@@ -995,7 +995,8 @@ function capsOf(source: RootSource): Caps {
     readOnly: !!source.readOnly,
     sums: !!source.scanSums,
     ipod: !!source.ipod,
-    // An iPod's Apple library, in the desktop app: its songs can be taken off it.
+    // An iPod's Apple library, in the desktop app: its songs can be taken off it (a browser's:
+    // `MenuFacts.removeFromIpod`).
     ipodApple:
       !!source.ipod && !source.ipod.web && source.ipod.library === "apple",
     allTracks: !!source.isTrack,

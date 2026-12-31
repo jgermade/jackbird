@@ -72,8 +72,11 @@ crate::tag_first::tag_first!(MenuFor);
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct MenuFacts {
-    /// There is an iPod to send the root's songs to (the desktop app's).
+    /// There is an iPod to send the root's songs to.
     pub send_to_ipod: bool,
+    /// The root is an iPod opened in a browser that its songs can be taken off (B5 of
+    /// RECORD/2026-12-23.ipod-web-writing.WIP.md): known only some time after it opens.
+    pub remove_from_ipod: bool,
     /// The root's server has a shared queue the person may add to
     /// (ROADMAP/2026-12-24/shared-queue.md, Q2).
     pub shared_queue: bool,
@@ -376,12 +379,13 @@ impl Library {
             return self.allowed(items);
         };
         // An iPod's songs are its database's: never edited, renamed or removed as a folder's files
-        // are. Only Apple's library, in the desktop app, has them taken off it.
+        // are. Only Apple's library has them taken off it: in the desktop app, or in a browser that
+        // can write to it.
         let mut kept: Vec<MenuItem> = items
             .into_iter()
             .filter(|item| !["edit", "rename", "remove", "playlist"].contains(&item.id.as_str()))
             .collect();
-        if root.caps.ipod_apple {
+        if root.caps.ipod_apple || facts.remove_from_ipod {
             kept.push(danger(ruled(item(
                 "removeFromIpod",
                 Text::counted("menu.removeFromIpod", count),

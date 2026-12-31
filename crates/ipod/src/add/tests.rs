@@ -323,3 +323,21 @@ fn an_aac_song_gets_its_own_kind_and_the_next_one_shares_it() {
     assert_eq!(db.tracks[1].file_type.as_deref(), Some(AAC_KIND));
     assert_eq!(db.tracks[1].path().as_deref(), Some("iPod_Control/Music/F01/BBBB.m4a"));
 }
+
+/// Taken off, the last song of a type leaves its kind's name behind: the next one uses it (a
+/// second row of the same name breaks the table's UNIQUE, and no song of the type could be sent).
+#[test]
+fn a_song_of_a_type_whose_last_one_was_taken_off() {
+    let mut ipod = ipod();
+    let mut random = counter();
+    let a = add(&mut ipod, song("Alpha", "F01/AAAA.mp3"), None, NOW, &mut random).unwrap();
+    crate::remove::remove(&mut ipod, a.pid).unwrap();
+    add(&mut ipod, song("Beta", "F01/BBBB.mp3"), None, NOW, &mut random).unwrap();
+    let kinds = rows(&ipod, "Library.itdb", "location_kind_map");
+    assert_eq!(kinds.rows.len(), 1);
+    let locations = rows(&ipod, "Locations.itdb", "location");
+    assert_eq!(
+        locations.get(&locations.rows[0], "kind_id"),
+        kinds.get(&kinds.rows[0], "id")
+    );
+}

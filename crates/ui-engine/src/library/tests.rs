@@ -4281,6 +4281,33 @@ fn a_tracks_menu_offers_what_the_person_may_do_here() {
     assert!(!copy.rule, "beside the iPod's");
 }
 
+/// The desktop's by what its root is; a browser's once the interface knows it can be written (B5).
+#[test]
+fn songs_are_taken_off_an_ipod_that_can_be_written() {
+    let row = MenuFor::Row {
+        key: "track:A/a.mp3".into(),
+    };
+    let offered = |caps: Caps, facts: MenuFacts| {
+        let mut library = library();
+        shelf_root_with(&mut library, caps);
+        library.input(intent(Intent::ToggleFolder { folder: "A".into() }));
+        menu(&mut library, row.clone(), facts).contains(&"removeFromIpod".to_owned())
+    };
+    let ipod = |apple: bool| Caps {
+        ipod: true,
+        ipod_apple: apple,
+        ..Caps::default()
+    };
+    let writable = MenuFacts {
+        remove_from_ipod: true,
+        ..MenuFacts::default()
+    };
+    assert!(offered(ipod(true), MenuFacts::default()));
+    assert!(!offered(ipod(false), MenuFacts::default()));
+    assert!(offered(ipod(false), writable.clone()));
+    assert!(!offered(Caps::default(), writable), "a folder is not an iPod");
+}
+
 #[test]
 fn a_family_songs_menu_adds_it_to_the_shared_queue_where_one_may() {
     let family = Caps {

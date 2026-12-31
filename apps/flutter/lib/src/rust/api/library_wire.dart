@@ -1978,17 +1978,26 @@ sealed class MenuAct with _$MenuAct {
 
 /// What only the interface knows yet, given with the menu.
 class MenuFacts {
-  /// There is an iPod to send the root's songs to (the desktop app's).
+  /// There is an iPod to send the root's songs to.
   final bool sendToIpod;
+
+  /// The root is an iPod opened in a browser that its songs can be taken off (B5 of
+  /// RECORD/2026-12-23.ipod-web-writing.WIP.md): known only some time after it opens.
+  final bool removeFromIpod;
 
   /// The root's server has a shared queue the person may add to
   /// (ROADMAP/2026-12-24/shared-queue.md, Q2).
   final bool sharedQueue;
 
-  const MenuFacts({required this.sendToIpod, required this.sharedQueue});
+  const MenuFacts({
+    required this.sendToIpod,
+    required this.removeFromIpod,
+    required this.sharedQueue,
+  });
 
   @override
-  int get hashCode => sendToIpod.hashCode ^ sharedQueue.hashCode;
+  int get hashCode =>
+      sendToIpod.hashCode ^ removeFromIpod.hashCode ^ sharedQueue.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1996,6 +2005,7 @@ class MenuFacts {
       other is MenuFacts &&
           runtimeType == other.runtimeType &&
           sendToIpod == other.sendToIpod &&
+          removeFromIpod == other.removeFromIpod &&
           sharedQueue == other.sharedQueue;
 }
 

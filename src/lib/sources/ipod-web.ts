@@ -1,6 +1,6 @@
 // An iPod opened in a browser (RECORD/2026-11-14.ipod-sync.WIP.md, W3): the drive the person
 // picked, its songs as its database lists them (so its AAC songs show too), with their covers, and
-// played from the drive. Only read: nothing is written to it, and what the app keeps beside a
+// played from the drive. Only read here: songs reach it through ./ipod-web-send.ts, and what the app keeps beside a
 // folder's files (`.meta/`) stays in memory, as for the desktop app's iPod (./ipod.ts). The
 // database is read by the iPod's WebAssembly module (lib/ipod-db/wasm.ts), loaded only now.
 //
@@ -20,6 +20,8 @@ import { PickedFolder } from "./picked";
 export type DriveFiles = {
   /** The drive's name, as the picker gave it ("NANO"). */
   readonly name: string;
+  /** The folder's handle, when the browser gave one: the drive can then be written. */
+  readonly handle?: FileSystemDirectoryHandle;
   /** A file by its path under the drive; null when it has none. */
   file(path: string): Promise<File | null>;
   /** Every file on the drive, with its size and date (W7: the Rockbox library). */
@@ -28,7 +30,7 @@ export type DriveFiles = {
 
 /** A drive through a folder's handle (Chrome, Edge). */
 export function handleDrive(handle: FileSystemDirectoryHandle): DriveFiles {
-  return { name: handle.name, file: (path) => fileOf(handle, path).catch(() => null), list: () => walk(FSAAdapter.fromHandle(handle)) };
+  return { name: handle.name, handle, file: (path) => fileOf(handle, path).catch(() => null), list: () => walk(FSAAdapter.fromHandle(handle)) };
 }
 
 /** A drive through a folder input's files, by their path under it (Safari, Firefox). */
@@ -61,6 +63,14 @@ export async function asWebIpod(source: RootSource): Promise<RootSource | null> 
   const drive = driveOf(source);
   const database = drive ? await ipodDatabase(drive) : null;
   return drive && database ? webIpodSource(drive, database) : null;
+}
+
+/** An iPod's Apple library read anew from its drive, after a send. */
+export async function reopenWebIpod(handle: FileSystemDirectoryHandle): Promise<RootSource> {
+  const drive = handleDrive(handle);
+  const database = await ipodDatabase(drive);
+  if (!database) throw new DOMException(`Not found: ${IPOD_DATABASES.join(", ")}`, "NotFoundError");
+  return webIpodSource(drive, database);
 }
 
 /** How many covers a batch hands over: about 30 ms of work each (W1's measure, 2.75 ms a cover). */
@@ -120,7 +130,7 @@ export function rockboxWebSource(drive: DriveFiles, apple: RootSource): RootSour
   return {
     kind: "browser",
     readOnly: true,
-    ipod: { path: drive.name, web: true, pidOf: async () => undefined, info: apple.ipod!.info, library: "rockbox", counterpart: async () => apple },
+    ipod: { path: drive.name, web: true, handle: drive.handle, pidOf: async () => undefined, info: apple.ipod!.info, library: "rockbox", counterpart: async () => apple },
     // Named as its Apple library is (its master playlist's name): the same tab, whichever it shows.
     vfs: new MemoryAdapter(apple.vfs.name || drive.name),
     saved: `ipod-web-rockbox:${drive.name}:${Date.now()}`,
@@ -218,6 +228,7 @@ export async function webIpodSource(drive: DriveFiles, database: File): Promise<
     ipod: {
       path: drive.name,
       web: true,
+      handle: drive.handle,
       library: "apple",
       counterpart: async () => (rockbox ??= rockboxWebSource(drive, self)),
       pidOf: async (path) => songs.get(path)?.pid,

@@ -1317,8 +1317,11 @@ pub enum _MenuFor {
 /// What only the interface knows yet, given with the menu.
 #[frb(mirror(MenuFacts))]
 pub struct _MenuFacts {
-    /// There is an iPod to send the root's songs to (the desktop app's).
+    /// There is an iPod to send the root's songs to.
     pub send_to_ipod: bool,
+    /// The root is an iPod opened in a browser that its songs can be taken off (B5 of
+    /// RECORD/2026-12-23.ipod-web-writing.WIP.md): known only some time after it opens.
+    pub remove_from_ipod: bool,
     /// The root's server has a shared queue the person may add to
     /// (ROADMAP/2026-12-24/shared-queue.md, Q2).
     pub shared_queue: bool,

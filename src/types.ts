@@ -430,13 +430,15 @@ export type RootSource = {
   isTrack?(path: string): boolean;
   /**
    * An iPod's root (lib/sources/ipod.ts): its mount point, and each song's pid in its database. Its
-   * files are not hashed. `web`: opened in a browser (lib/sources/ipod-web.ts), only read; its
+   * files are not hashed. `web`: opened in a browser (lib/sources/ipod-web.ts); its
    * `path` is its drive's name.
    */
   readonly ipod?: {
     path: string;
     pidOf(path: string): Promise<string | undefined>;
     web?: boolean;
+    /** In a browser that gave its folder's handle (Chrome, Edge): what a send writes through. */
+    handle?: FileSystemDirectoryHandle;
     info(): Promise<IpodDeviceInfo>;
     /** Which of its libraries this root lists (W7): Apple's database, or the drive as Rockbox lists it. */
     library: "apple" | "rockbox";

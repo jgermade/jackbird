@@ -1,21 +1,25 @@
-// Sending to an iPod from a browser (RECORD/2026-12-23.ipod-web-writing.WIP.md, B3): the drive
+// Sending to an iPod from a browser, and taking songs off it (RECORD/2026-12-23.ipod-web-writing.WIP.md, B3): the drive
 // picked with `readwrite`, what to write decided by the send module (lib/ipod-db/send.ts, the same
 // core as the desktop app's `ipod-sync`), then written as the desktop's `Device::commit` writes it:
 // the old databases kept in `iPod_Control/iTunes/.jackbird-backups/<when>/`, the songs copied into
-// `Music/Fnn/`, the covers appended, the `ArtworkDB` then the database written last. A failure
+// `Music/Fnn/`, the covers appended, a nano's library, the `ArtworkDB`, then the database written last. A failure
 // undoes what was written. Two differences, for what File System Access can do: a database is
 // replaced by writing it whole (Chrome writes a swap file and moves it in on `close`), its old
 // bytes, as read, written to the backups first; and a song taken off is deleted once the databases
 // no longer list it, rather than moved aside first.
 //
-// The iPods with an `iTunesDB` only, for now: the nanos' library (SQLite) comes with B4.
+// The nanos' library (`iTunes Library.itlp/`, SQLite) is read and made in memory by
+// lib/ipod-db/library.ts, loaded for them alone (B4).
 
 import { IPOD_ARTWORK } from "../../helpers/ipod.ts";
-import { stampOf, type Added, type IpodSend, type Staged } from "../ipod-db/send.ts";
-import type { SendDrive } from "../ipod-db/wire.ts";
+import { LIBRARY_FILES, type LibrarySqlite } from "../ipod-db/library.ts";
+import { stampOf, type Added, type IpodSend, type Removed, type Staged } from "../ipod-db/send.ts";
+import type { LibraryPlan, SendDrive } from "../ipod-db/wire.ts";
 
 const CONTROL = "iPod_Control";
 const ITUNES = `${CONTROL}/iTunes`;
+const LIBRARY = `${ITUNES}/iTunes Library.itlp`;
+const BOOK = "Locations.itdb.cbk";
 const MUSIC = `${CONTROL}/Music`;
 const BACKUPS = `${ITUNES}/.jackbird-backups`;
 
@@ -27,8 +31,8 @@ export type WritableDrive = {
   readonly name: string;
   /** A file; null when there is none. */
   file(path: string): Promise<Blob | null>;
-  /** A folder's entries; none when it is not there. */
-  entries(path: string): Promise<DriveEntry[]>;
+  /** A folder's entries; none when it is not there. Their sizes only when asked (a look at each file). */
+  entries(path: string, sizes?: boolean): Promise<DriveEntry[]>;
   /** Makes a folder, and those above it; false when it was there already. */
   makeFolder(path: string): Promise<boolean>;
   /** Writes a whole file, made or replaced, its folders made. */
@@ -88,12 +92,12 @@ export function handleWritableDrive(root: FileSystemDirectoryHandle): WritableDr
   return {
     name: root.name,
     file: async (path) => (await fileHandle(path, false))?.getFile() ?? null,
-    async entries(path) {
+    async entries(path, sizes = false) {
       const dir = await folder(path, false);
       if (!dir) return [];
       const all: DriveEntry[] = [];
       for await (const [name, handle] of (dir as unknown as Iterable).entries()) {
-        const size = handle.kind === "file" ? (await (handle as FileSystemFileHandle).getFile()).size : 0;
+        const size = sizes && handle.kind === "file" ? (await (handle as FileSystemFileHandle).getFile()).size : 0;
         all.push({ name, folder: handle.kind === "directory", size });
       }
       return all;
@@ -128,6 +132,27 @@ export function handleWritableDrive(root: FileSystemDirectoryHandle): WritableDr
 const bytesOf = async (blob: Blob | null): Promise<Uint8Array | null> => (blob ? new Uint8Array(await blob.arrayBuffer()) : null);
 const textOf = async (blob: Blob | null): Promise<string | null> => (blob ? blob.text() : null);
 
+/**
+ * Whether songs can be sent to an iPod from the browser: `yes`; `sysinfo`, one that has to be opened
+ * in the desktop app first, which leaves its `SysInfoExtended` on it; `no`, any other.
+ */
+export type WebWriting = "yes" | "sysinfo" | "no";
+
+/** Asks whether the iPod on `drive` can be written, loading the send module only when it may be. */
+export async function webWriting(drive: WritableDrive, load: () => Promise<IpodSend>): Promise<WebWriting> {
+  const [sysinfo, extended, cdb, db] = await Promise.all([
+    drive.file(`${CONTROL}/Device/SysInfo`).then(textOf),
+    drive.file(`${CONTROL}/Device/SysInfoExtended`).then(textOf),
+    drive.file(`${ITUNES}/iTunesCDB`).then(bytesOf),
+    drive.file(`${ITUNES}/iTunesDB`).then(bytesOf)
+  ]);
+  if (!cdb && !db) return "no";
+  const answer = (await load()).writable({ sysinfo, extended, cdb, db, artwork: null, images: [], music: [] });
+  if (answer.writable) return "yes";
+  // `NO_SYSINFO`, crates/ipod-send/src/lib.rs: the words both apps tell this case by.
+  return answer.reason.includes("no SysInfoExtended on the iPod yet") ? "sysinfo" : "no";
+}
+
 /** What the send module reads of a drive, as the desktop's `ipod_sync::open` reads it. */
 export async function readSendDrive(drive: WritableDrive): Promise<SendDrive> {
   const [sysinfo, extended, cdb, db, artwork, images, folders] = await Promise.all([
@@ -136,7 +161,7 @@ export async function readSendDrive(drive: WritableDrive): Promise<SendDrive> {
     drive.file(`${ITUNES}/iTunesCDB`).then(bytesOf),
     drive.file(`${ITUNES}/iTunesDB`).then(bytesOf),
     drive.file(`${IPOD_ARTWORK}/ArtworkDB`).then(bytesOf),
-    drive.entries(IPOD_ARTWORK),
+    drive.entries(IPOD_ARTWORK, true),
     drive.entries(MUSIC)
   ]);
   const music = await Promise.all(
@@ -151,6 +176,39 @@ export async function readSendDrive(drive: WritableDrive): Promise<SendDrive> {
     images: images.filter((entry) => !entry.folder).map((entry) => [entry.name, entry.size]),
     music
   };
+}
+
+/** A file of a nano's library to write, and the bytes it had; null for one it lacked. */
+type LibraryFileBytes = { name: string; bytes: Uint8Array; old: Uint8Array | null };
+
+/** How a rollback journal with changes to play back starts (SQLite's file format, "The Rollback Journal"). */
+const JOURNAL = [0xd9, 0xd5, 0x05, 0xf9, 0x20, 0xa1, 0x63, 0xd7];
+
+/**
+ * A nano's library as it is: its five files, in order. One it lacks is left out, for the send module
+ * to refuse. A journal left to play back is refused here: the file beside it is not whole, and it
+ * would be played over the new one.
+ */
+export async function readLibraryFiles(drive: WritableDrive): Promise<{ name: string; bytes: Uint8Array }[]> {
+  const files: { name: string; bytes: Uint8Array }[] = [];
+  for (const name of LIBRARY_FILES) {
+    const bytes = await drive.file(`${LIBRARY}/${name}`).then(bytesOf);
+    if (bytes) files.push({ name, bytes });
+    const journal = await drive.file(`${LIBRARY}/${name}-journal`).then((file) => bytesOf(file?.slice(0, JOURNAL.length) ?? null));
+    if (journal && JOURNAL.every((byte, i) => journal[i] === byte)) throw new Error(`${name} was left half written (${name}-journal is beside it): jackbird leaves the iPod alone`);
+  }
+  return files;
+}
+
+/** The library `staged` asks for, made with SQLite, and its `Locations.itdb.cbk` signed by the send module. */
+async function makeLibrary(drive: WritableDrive, send: IpodSend, sqlite: LibrarySqlite, plan: LibraryPlan, read: readonly { name: string; bytes: Uint8Array }[]): Promise<LibraryFileBytes[]> {
+  const { files, failed } = sqlite.make(plan);
+  const book = send.book(failed, files.get("Locations.itdb") ?? new Uint8Array());
+  const old = new Map(read.map(({ name, bytes }) => [name, bytes]));
+  return [
+    ...[...files].map(([name, bytes]) => ({ name, bytes, old: old.get(name) ?? null })),
+    { name: BOOK, bytes: book, old: await drive.file(`${LIBRARY}/${BOOK}`).then(bytesOf) }
+  ];
 }
 
 /** A new folder of its own for one write's backups, named by the second it starts: `stamp`, else `stamp-2`, `stamp-3`… */
@@ -179,11 +237,12 @@ export type SongFile = { file: Blob; name: string; lastModified: number };
 /** A song sent: its name, where it went under `Music/`, and whether its cover went with it. */
 export type WebSent = { name: string; to: string; cover: boolean; added: Added };
 
-/** Writes what `staged` says, in the desktop's order, undoing it all on a failure. Gives the backups' folder. */
-export async function writeStaged(drive: WritableDrive, read: SendDrive, staged: Staged, songs: readonly SongFile[], now: number): Promise<string> {
-  if (staged.library) throw new Error("this iPod's library cannot be written from the web yet");
-  // What is replaced, in this order: the ArtworkDB, then the iTunesDB; each with its old bytes.
-  const targets: { live: string; bytes: Uint8Array; old: Uint8Array | null }[] = [];
+/** Writes what `staged` says, with a nano's `library` as made, in the desktop's order, undoing it all on a failure. Gives the backups' folder. */
+export async function writeStaged(drive: WritableDrive, read: SendDrive, staged: Staged, songs: readonly SongFile[], now: number, library: readonly LibraryFileBytes[] = []): Promise<string> {
+  if (staged.library && library.length === 0) throw new Error("this iPod's library was not made");
+  // What is replaced, in this order: a nano's library, the ArtworkDB, then the iTunesCDB or
+  // iTunesDB; each with its old bytes.
+  const targets: { live: string; bytes: Uint8Array; old: Uint8Array | null }[] = library.map(({ name, bytes, old }) => ({ live: `${LIBRARY}/${name}`, bytes, old }));
   if (staged.artwork) targets.push({ live: `${IPOD_ARTWORK}/ArtworkDB`, bytes: staged.artwork, old: read.artwork });
   const database = staged.database.name === "iTunesCDB" ? read.cdb : read.db;
   targets.push({ live: `${ITUNES}/${staged.database.name}`, bytes: staged.database.bytes, old: database });
@@ -246,25 +305,48 @@ const stemOf = (name: string): string | null => {
   return (dot > 0 ? base.slice(0, dot) : base) || null;
 };
 
+type WriteOptions = { now?: number; random?: (bytes: Uint8Array) => Uint8Array };
+
 /**
- * Sends songs to the iPod on `drive` with the send module: read, checked, planned, then written
- * (`writeStaged`). Any song that cannot be added stops the send before anything is written, as in
- * the desktop app.
+ * One write to the iPod on `drive` with the send module: read, checked, changed in memory
+ * (`change`), then written (`writeStaged`). `loadSqlite` is asked for a nano alone. A change that
+ * fails stops it before anything is written, as in the desktop app.
  */
-export async function sendToWebIpod(
+async function writeWebIpod<T>(
   drive: WritableDrive,
   send: IpodSend,
   songs: readonly SongFile[],
-  options: { playlist?: string | null; now?: number; random?: (bytes: Uint8Array) => Uint8Array } = {}
-): Promise<{ sent: WebSent[]; backups: string }> {
+  loadSqlite: () => Promise<LibrarySqlite>,
+  options: WriteOptions,
+  change: (now: number) => Promise<T>
+): Promise<{ changed: T; backups: string }> {
   const now = options.now ?? Date.now();
   const random = options.random ?? ((bytes) => crypto.getRandomValues(bytes));
   const read = await readSendDrive(drive);
   const writable = send.writable(read);
   if (!writable.writable) throw new Error(writable.reason);
-  if (read.cdb) throw new Error("sending to this iPod from the web is not ready yet: its library comes next");
+  const sqlite = read.cdb ? await loadSqlite() : null;
+  const library = sqlite ? await readLibraryFiles(drive) : [];
   try {
-    send.open(read, [], random(new Uint8Array(4096)));
+    send.open(read, sqlite?.read(library) ?? [], random(new Uint8Array(4096)));
+    const changed = await change(now);
+    const staged = send.stage();
+    const made = sqlite && staged.library ? await makeLibrary(drive, send, sqlite, staged.library, library) : [];
+    return { changed, backups: await writeStaged(drive, read, staged, songs, now, made) };
+  } finally {
+    if (!send.broken) send.close();
+  }
+}
+
+/** Sends songs to the iPod on `drive`: all of them, or none. */
+export async function sendToWebIpod(
+  drive: WritableDrive,
+  send: IpodSend,
+  songs: readonly SongFile[],
+  loadSqlite: () => Promise<LibrarySqlite>,
+  options: WriteOptions & { playlist?: string | null } = {}
+): Promise<{ sent: WebSent[]; backups: string }> {
+  const { changed, backups } = await writeWebIpod(drive, send, songs, loadSqlite, options, async (now) => {
     const sent: WebSent[] = [];
     for (const [index, song] of songs.entries()) {
       const added = send.add({
@@ -277,10 +359,19 @@ export async function sendToWebIpod(
       });
       sent.push({ name: song.name, to: added.path, cover: added.artwork !== null, added });
     }
-    const staged = send.stage();
-    const backups = await writeStaged(drive, read, staged, songs, now);
-    return { sent, backups };
-  } finally {
-    if (!send.broken) send.close();
-  }
+    return sent;
+  });
+  return { sent: changed, backups };
+}
+
+/** Takes songs off the iPod on `drive`, by their pids (as its listing gives them), and deletes their files: all of them, or none. */
+export async function removeFromWebIpod(
+  drive: WritableDrive,
+  send: IpodSend,
+  pids: readonly string[],
+  loadSqlite: () => Promise<LibrarySqlite>,
+  options: WriteOptions = {}
+): Promise<{ removed: Removed[]; backups: string }> {
+  const { changed, backups } = await writeWebIpod(drive, send, [], loadSqlite, options, async () => pids.map((pid) => send.remove(pid)));
+  return { removed: changed, backups };
 }

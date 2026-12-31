@@ -14,6 +14,9 @@ export default defineConfig({
   server: {
     port: 8666
   },
+  // SQLite's own build finds its .wasm beside its module, so the dev server serves it as it is;
+  // bundled again, it would also reload the page the first time it is asked for: in a send.
+  optimizeDeps: { exclude: ["@sqlite.org/sqlite-wasm"] },
   build: {
     // safeEval waits with a top-level await, which Vite 5 only targets from es2022.
     target: "es2022",

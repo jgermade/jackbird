@@ -415,7 +415,11 @@ pub fn add(
         }
         None => {
             song.kind = song.file_type.kind().to_string();
-            (next_int("location_kind_map", "id"), true)
+            // Its name may be there with no song: the last one of the type was taken off.
+            match by_name("location_kind_map", "kind", "id", &song.kind) {
+                Some(id) => (id, false),
+                None => (next_int("location_kind_map", "id"), true),
+            }
         }
     };
     let mhip_ids: Vec<u32> = targets.iter().map(|_| take_id(1)).collect();
