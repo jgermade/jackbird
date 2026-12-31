@@ -4347,11 +4347,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MenuFacts dco_decode_menu_facts(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 2)
-      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
     return MenuFacts(
       sendToIpod: dco_decode_bool(arr[0]),
-      sharedQueue: dco_decode_bool(arr[1]),
+      removeFromIpod: dco_decode_bool(arr[1]),
+      sharedQueue: dco_decode_bool(arr[2]),
     );
   }
 
@@ -9162,8 +9163,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MenuFacts sse_decode_menu_facts(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_sendToIpod = sse_decode_bool(deserializer);
+    var var_removeFromIpod = sse_decode_bool(deserializer);
     var var_sharedQueue = sse_decode_bool(deserializer);
-    return MenuFacts(sendToIpod: var_sendToIpod, sharedQueue: var_sharedQueue);
+    return MenuFacts(
+      sendToIpod: var_sendToIpod,
+      removeFromIpod: var_removeFromIpod,
+      sharedQueue: var_sharedQueue,
+    );
   }
 
   @protected
@@ -14354,6 +14360,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_menu_facts(MenuFacts self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_bool(self.sendToIpod, serializer);
+    sse_encode_bool(self.removeFromIpod, serializer);
     sse_encode_bool(self.sharedQueue, serializer);
   }
 

@@ -1989,6 +1989,7 @@ const _: fn() = || {
     {
         let MenuFacts = None::<crate::api::library_wire::MenuFacts>.unwrap();
         let _: bool = MenuFacts.send_to_ipod;
+        let _: bool = MenuFacts.remove_from_ipod;
         let _: bool = MenuFacts.shared_queue;
     }
     match None::<crate::api::library_wire::MenuFor>.unwrap() {
@@ -5549,9 +5550,11 @@ impl SseDecode for crate::api::library_wire::MenuFacts {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_sendToIpod = <bool>::sse_decode(deserializer);
+        let mut var_removeFromIpod = <bool>::sse_decode(deserializer);
         let mut var_sharedQueue = <bool>::sse_decode(deserializer);
         return crate::api::library_wire::MenuFacts {
             send_to_ipod: var_sendToIpod,
+            remove_from_ipod: var_removeFromIpod,
             shared_queue: var_sharedQueue,
         };
     }
@@ -10420,6 +10423,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::Menu
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.0.send_to_ipod.into_into_dart().into_dart(),
+            self.0.remove_from_ipod.into_into_dart().into_dart(),
             self.0.shared_queue.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -14885,6 +14889,7 @@ impl SseEncode for crate::api::library_wire::MenuFacts {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <bool>::sse_encode(self.send_to_ipod, serializer);
+        <bool>::sse_encode(self.remove_from_ipod, serializer);
         <bool>::sse_encode(self.shared_queue, serializer);
     }
 }
