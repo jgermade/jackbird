@@ -182,7 +182,7 @@ export class WireReader {
 
   maybeText(): string | null {
     const bytes = this.maybeBytes();
-    return bytes === null ? null : new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return bytes === null ? null : new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
   }
 
   text(): string {

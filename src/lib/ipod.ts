@@ -161,7 +161,7 @@ export function webWritingSaid(root: RootWorkspace | null): string {
   if (!root?.source.ipod?.handle) return t("ipod.sheet.webReadOnly");
   const writing = ipods.web[root.id];
   if (!writing) return "";
-  return t(({ yes: "ipod.sheet.writable", nano: "ipod.sheet.webNano", sysinfo: "ipod.sheet.webSysinfo", no: "ipod.sheet.webNot" } as const)[writing]);
+  return t(({ yes: "ipod.sheet.writable", sysinfo: "ipod.sheet.webSysinfo", no: "ipod.sheet.webNot" } as const)[writing]);
 }
 
 /**
@@ -355,12 +355,12 @@ async function sendInBrowser(root: RootWorkspace, files: SendCandidate[]): Promi
   // First of all: the browser asks for it only straight from the click.
   const { FSAAdapter } = await import("@cloudauthn/vfs-sync");
   if (!(await FSAAdapter.fromHandle(handle).ensurePermission())) throw new Error(t("ipod.webRefused"));
-  const [{ handleWritableDrive, sendToWebIpod }, { load }] = await Promise.all([import("./sources/ipod-web-send"), import("./ipod-db/send")]);
+  const [{ handleWritableDrive, sendToWebIpod }, { load }, { loadLibrarySqlite }] = await Promise.all([import("./sources/ipod-web-send"), import("./ipod-db/send"), import("./ipod-db/library")]);
   addEventListener("beforeunload", holdPage);
   try {
     const songs: SongFile[] = [];
     for (const song of files) songs.push(await songFile(song.root, song.path));
-    const { sent } = await sendToWebIpod(handleWritableDrive(handle), await load(), songs);
+    const { sent } = await sendToWebIpod(handleWritableDrive(handle), await load(), songs, loadLibrarySqlite);
     return { count: sent.length, covers: sent.filter((one) => one.cover).length };
   } finally {
     removeEventListener("beforeunload", holdPage);
