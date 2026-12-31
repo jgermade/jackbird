@@ -15,6 +15,8 @@ files themselves, and shares them at home from a server of your own.
   your browser: no account, nothing to install, nothing uploaded.
 - **Go as far as you like.** There are apps for macOS, Windows, Linux and Android, and a server for
   a NAS, a Raspberry Pi or any computer at home.
+- **Your iPod, too.** The desktop app sends songs to an iPod classic or an iPod nano (4th to 7th
+  generation), with their covers, and takes them off; it also copies songs into Rockbox's library.
 - **For everyone at home.** The server keeps one library for the house, with each person's own
   favourites, playlists and history, and a shared queue everyone adds to and hears in step.
 - **Two looks.** **Deck** takes after old portable audio gear, with keys that travel and a

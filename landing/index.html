@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>jackbird — your library, right where it is</title>
-  <meta name="description" content="jackbird plays the MP3, FLAC and AAC you already have, puts their tags and covers right in the files themselves, and shares them at home from a server of your own.">
+  <meta name="description" content="jackbird plays the MP3, FLAC and AAC you already have, puts their tags and covers right in the files themselves, sends them to your iPod, and shares them at home from a server of your own.">
   <meta name="theme-color" content="#1f2022">
   <link rel="icon" href="./brand/jackbird-metal.svg" type="image/svg+xml">
   <!-- The tone and the look before the first paint: those chosen here last time, else the system's tone and Deck. -->
@@ -28,6 +28,7 @@
     <a class="wordmark" href="#top" data-label="Jackbird" aria-label="jackbird, top of the page">Jackbird</a>
     <nav class="nav" aria-label="Sections">
       <a href="#files">Your files</a>
+      <a href="#ipod">iPod</a>
       <a href="#home">At home</a>
       <a href="#platforms">Get it</a>
       <a href="./demo/" data-demo>Demo</a>
@@ -132,6 +133,35 @@
       </figure>
     </section>
 
+    <!-- The iPod: only what has been checked on real ones (RECORD/2026-11-14.ipod-sync.WIP.md). -->
+    <section class="ipod-part" id="ipod">
+      <div class="words">
+        <h2>Your iPod still has songs to play</h2>
+        <p>Hardly any app sends music to an iPod any more. jackbird does: plug it into your computer, choose the songs and send them. They join the ones it has, in its own menus, with their covers.</p>
+        <ul class="plain">
+          <li><strong>Songs on, songs off.</strong> Send a song or a whole album from your folders or your server, and take off what you no longer want.</li>
+          <li><strong>What it holds, in view.</strong> Browse and play the iPod's songs on your computer, see the space left, and eject it when you are done.</li>
+          <li><strong>Rockbox too.</strong> If yours runs it, jackbird shows both libraries and copies songs into either, FLAC included in Rockbox's.</li>
+        </ul>
+        <dl class="works">
+          <div><dt>Send songs with the desktop app</dt><dd>iPod classic, and iPod nano 4th, 5th, 6th and 7th generation. MP3 and AAC.</dd></div>
+          <div><dt>Look and listen in the browser</dt><dd>Open the iPod's drive in the web app: its songs are listed and play, and nothing on it changes.</dd></div>
+        </dl>
+        <p class="note">On a Mac, first set the iPod to manage music manually in the Finder. On Windows, some iPods have to be opened once in jackbird on a Mac or Linux before they take songs.</p>
+        <div class="actions"><a class="key primary" href="#downloads">Download the app</a></div>
+      </div>
+      <!-- Drawn, not a capture: a click wheel and one of the page's songs. -->
+      <div class="wheeled" role="img" aria-label="An iPod with a click wheel, playing Analogue Heart by Ines Halloway">
+        <div class="lcd">
+          <span class="bar">Now Playing</span>
+          <span class="cover"></span>
+          <span class="song"><strong>Analogue Heart</strong><span>Ines Halloway</span><span>Copper Wires</span></span>
+          <span class="time"><i></i></span>
+        </div>
+        <div class="wheel"><span>MENU</span><i></i></div>
+      </div>
+    </section>
+
     <!-- It grows with you: a sequence, each step on top of the one before. -->
     <section class="grow" id="grow">
       <h2>Start with a folder. Go as far as you like.</h2>
@@ -187,9 +217,8 @@
         <img class="only-dark only-colibri" src="./screenshots/embed-phone-colibri-graphite.png" alt="jackbird on a phone, in Colibrí, with the sample music" width="648" height="1102" loading="lazy">
       </figure>
       <div class="words">
-        <h2>In your pocket, old or new</h2>
+        <h2>In your pocket</h2>
         <p>On Android, jackbird is an app: it plays the phone's own folders and your server's library, with the screen off too. On an iPhone, open your server in the browser.</p>
-        <p>And if there is still an iPod in a drawer, plug it into your computer: the desktop app sends songs to it, with their covers.</p>
       </div>
     </section>
 
