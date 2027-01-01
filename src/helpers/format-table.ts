@@ -4,7 +4,7 @@
  * RECORD/2026-11-03.deck-design-system.WIP.md (2026-12-15 16:00 UTC).
  */
 
-import type { DeviceInfo, Route } from "./output.ts";
+import type { DeviceInfo, PcmFormat, Route } from "./output.ts";
 
 /**
  * What a device takes, as a table: its rates (rows, lowest first), its depths (columns, lowest
@@ -48,4 +48,17 @@ export function offeredDevice(offered: string, name: string): DeviceInfo | undef
     .map((parts) => (parts ? { bits: sampleBits(parts[1]), rate: Math.round(Number(parts[2]) * 1000) } : null))
     .filter((one): one is { bits: number; rate: number } => !!one && one.bits !== null && one.rate > 0);
   return formats.length ? { id: name, name, default: true, modes: ["exclusive"], formats } : undefined;
+}
+
+/**
+ * A song of fewer bits than the device takes it at, going bit-perfect (but for the phone's volume):
+ * its bits and the device's, which carry them whole. Null when they are the same, when the song has
+ * no depth of its own (a lossy one), or when it goes converted or through a mixer.
+ */
+export function carriedWhole(sounding: { codec: string; format: PcmFormat; route: Route } | null): { song: number; device: number } | null {
+  if (!sounding || !["FLAC", "ALAC"].includes(sounding.codec)) return null;
+  const { format, route } = sounding;
+  if (route.fidelity !== "bit-perfect" && route.fidelity !== "volume") return null;
+  const device = sampleBits(route.sample);
+  return device !== null && format.bits > 0 && format.bits < device ? { song: format.bits, device } : null;
 }

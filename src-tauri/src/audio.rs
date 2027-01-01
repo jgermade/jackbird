@@ -9,6 +9,7 @@
 //! tree and path, a server's by their URL, downloaded as they play; it falls back to Media3's.
 
 use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use jackbird_api::{Failure, failure};
 use jackbird_audio::{Player, Settings, Status, Transition};
@@ -21,11 +22,39 @@ use crate::Roots;
 /// mixer too, for what the DAC offers.
 pub struct Audio {
     player: Player,
+    /// The songs asked for, each by its turn: one that took long to come is let go when another
+    /// was asked for since.
+    turns: Mutex<Turns>,
     #[cfg(target_os = "android")]
     mixer: std::sync::Arc<crate::own::Asked>,
 }
 
+/// The turn of the last song asked for to play, and of the last one asked for to follow it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Turns {
+    load: u64,
+    next: u64,
+}
+
+impl Turns {
+    /// A song to play is asked for, or the music stopped: what was asked to follow goes too.
+    fn load(&mut self) -> Turns {
+        self.load += 1;
+        self.next()
+    }
+
+    /// A song to follow is asked for, or none is to.
+    fn next(&mut self) -> Turns {
+        self.next += 1;
+        *self
+    }
+}
+
 impl Audio {
+    fn turns(&self) -> MutexGuard<'_, Turns> {
+        self.turns.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// A player whose events go to the interface.
     #[cfg(desktop)]
     pub fn start(app: AppHandle) -> Audio {
@@ -35,6 +64,7 @@ impl Audio {
             player: Player::new(outputs, Settings::default(), move |event| {
                 let _ = app.emit("audio", event);
             }),
+            turns: Mutex::default(),
         }
     }
 
@@ -56,7 +86,11 @@ impl Audio {
             },
             open,
         );
-        Audio { player, mixer }
+        Audio {
+            player,
+            turns: Mutex::default(),
+            mixer,
+        }
     }
 }
 
@@ -165,8 +199,13 @@ pub async fn audio_load(
     at: f64,
     play: bool,
 ) -> Result<(), Failure> {
+    let turn = audio.turns().load();
     let file = song(&app, &roots, root, path, url, &key).await?;
-    audio.player.load(&file, &key, at, play);
+    // Another song was asked for while this one came (a server's, slow to answer): that one plays.
+    let turns = audio.turns();
+    if turns.load == turn.load {
+        audio.player.load(&file, &key, at, play);
+    }
     Ok(())
 }
 
@@ -181,10 +220,14 @@ pub async fn audio_next(
     url: Option<String>,
     key: Option<String>,
 ) -> Result<(), Failure> {
+    let turn = audio.turns().next();
     match key {
         Some(key) => {
             let file = song(&app, &roots, root, path, url, &key).await?;
-            audio.player.set_next(Some((&file, &key)));
+            let turns = audio.turns();
+            if *turns == turn {
+                audio.player.set_next(Some((&file, &key)));
+            }
         }
         None => audio.player.set_next(None),
     }
@@ -208,6 +251,7 @@ pub fn audio_seek(audio: State<'_, Audio>, seconds: f64) {
 
 #[tauri::command]
 pub fn audio_stop(audio: State<'_, Audio>) {
+    audio.turns().load();
     audio.player.stop();
 }
 
@@ -230,7 +274,21 @@ pub fn audio_spectrum(audio: State<'_, Audio>) -> Option<SpectrumJson> {
 
 #[cfg(test)]
 mod tests {
-    use super::extension_of;
+    use super::{Turns, extension_of};
+
+    #[test]
+    fn a_song_slow_to_come_gives_its_turn_to_one_asked_for_since() {
+        let mut turns = Turns::default();
+        let (one, after_one) = (turns.load(), turns.next());
+        assert_eq!((turns.load, turns), (one.load, after_one));
+        // Another to follow: the one playing keeps its turn.
+        turns.next();
+        assert!(turns.load == one.load && turns != after_one);
+        // Another to play, or a stop: neither does.
+        let after = turns.next();
+        turns.load();
+        assert!(turns.load != one.load && turns != after);
+    }
 
     #[test]
     fn a_songs_extension_is_its_paths() {

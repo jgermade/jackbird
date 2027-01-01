@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { formatTable, offeredDevice, sampleBits } from "./format-table.ts";
+import { carriedWhole, formatTable, offeredDevice, sampleBits } from "./format-table.ts";
 import type { DeviceInfo, Route } from "./output.ts";
 
 const k3: DeviceInfo = {
@@ -74,5 +74,23 @@ describe("offeredDevice", () => {
   it("is none with nothing said, or only floats", () => {
     assert.equal(offeredDevice("", "DAC"), undefined);
     assert.equal(offeredDevice("float/48.0", "DAC"), undefined);
+  });
+});
+
+describe("carriedWhole", () => {
+  const route = (sample: string, fidelity: Route["fidelity"]): Route => ({ device: "FiiO KA11", mode: "exclusive", rate: 192000, sample, fidelity });
+  const of = (codec: string, bits: number, way: Route) => carriedWhole({ codec, format: { rate: 192000, channels: 2, bits }, route: way });
+
+  it("a song's bits inside more of the device's, bit-perfect or but for the volume", () => {
+    assert.deepEqual(of("FLAC", 24, route("i32", "bit-perfect")), { song: 24, device: 32 });
+    assert.deepEqual(of("FLAC", 24, route("32-bit", "volume")), { song: 24, device: 32 });
+  });
+
+  it("nothing to say of the same bits, a lossy song, a mixer or nothing playing", () => {
+    assert.equal(of("FLAC", 24, route("24-bit", "bit-perfect")), null);
+    assert.equal(of("MP3", 16, route("i32", "bit-perfect")), null);
+    assert.equal(of("FLAC", 16, route("i32", "mixer")), null);
+    assert.equal(of("FLAC", 24, route("float", "bit-perfect")), null);
+    assert.equal(carriedWhole(null), null);
   });
 });
