@@ -20,6 +20,8 @@
   const { putAway } = await import("../lib/background")
   const { drops, dropShare } = await import("../lib/dropping")
   const { ipods, ipodStepSaid } = await import("../lib/ipod")
+  // A USB DAC that does not answer: nothing is heard, and nothing else would say so.
+  const { silentNotice } = await import("../lib/output")
   const { importShare, importing } = await import("../lib/importing")
   type Going = { id: "ipod" | "drop" | "import"; text: string; percent: number | null }
   const goings = (): Going[] => {
@@ -50,6 +52,7 @@
     <span class="copy-head"><span class="copy-text">{{ copy.text }}</span><span :if="copy.percent !== null" class="copy-share">{{ copy.percent }} %</span></span>
     <span :if="copy.percent !== null" class="copy-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="copy.percent" :aria-label="t('drop.progress')"><span class="copy-fill" :style="`width: ${copy.percent}%`"></span></span>
   </button>
+  <p :if="silentNotice()" class="toast notice bad" role="alert"><span class="notice-text">{{ silentNotice() }}</span></p>
   <p :if="library.restoring" class="toast notice" role="status"><Reel :size="14" /> {{ t("library.restoring") }}</p>
   <p :if="library.errorMessage" class="toast notice bad" role="alert"><span class="notice-text">{{ library.errorMessage }}</span><button :if="undoable(library.errorMessage)" type="button" class="undo" :disabled="library.saving" @click="undoRenaming()">{{ t("rename.undo") }}</button><button type="button" class="dismiss" :aria-label="t('library.dismiss')" :title="t('library.dismiss')" @click="library.errorMessage = null"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7" /></svg></button></p>
   <p :if="library.infoMessage" class="toast notice" role="status"><span class="notice-text">{{ library.infoMessage }}</span><button :if="undoable(library.infoMessage)" type="button" class="undo" :disabled="library.saving" @click="undoRenaming()">{{ t("rename.undo") }}</button><button type="button" class="dismiss" :aria-label="t('library.dismiss')" :title="t('library.dismiss')" @click="library.infoMessage = null"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7" /></svg></button></p>

@@ -16,8 +16,9 @@ export type Fidelity = "bit-perfect" | "mixer" | "converted" | "volume";
 export type PcmFormat = { rate: number; channels: number; bits: number };
 
 /** Where a song plays, and how (crates/audio's Route). */
+/** `silent`: the device seems not to answer (a USB DAC on a phone that took too long to start), so nothing may be heard. */
 /** `dac`: the system says the device is a DAC of one's own (macOS: by USB, Thunderbolt…); absent before. */
-export type Route = { device: string; mode: OutputMode; rate: number; sample: string; fidelity: Fidelity; dac?: boolean };
+export type Route = { device: string; mode: OutputMode; rate: number; sample: string; fidelity: Fidelity; dac?: boolean; silent?: boolean };
 
 /** A device the native player can use. */
 export type DeviceInfo = { id: string; name: string; default: boolean; modes: OutputMode[]; formats?: DeviceFormat[]; now?: DeviceFormat | null };

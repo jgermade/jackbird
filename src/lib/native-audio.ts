@@ -43,6 +43,13 @@ export class NativeAudio extends EventTarget {
   #track: NativeTrack | null = null;
   #next: NativeTrack | null = null;
   #position = 0;
+  /**
+   * The load under way: true once the app has the song, false if it could not get it. On a phone a server's
+   * song is loaded only once the server answers, and what is asked of it meanwhile (to play, to go to
+   * a second, what follows it) waits: told at once, it went to the song before, and the new one then
+   * came paused, with the page saying that it played.
+   */
+  #loading: Promise<boolean> = Promise.resolve(false);
   #timer: ReturnType<typeof setInterval> | null = null;
   #bins: Uint8Array<ArrayBuffer> | null = null;
   #rate = 0;
@@ -68,7 +75,9 @@ export class NativeAudio extends EventTarget {
 
   set currentTime(seconds: number) {
     this.#position = seconds;
-    if (this.#track) void invoke("audio_seek", { seconds }).catch(() => undefined);
+    void this.#loaded().then((here) => {
+      if (here) void invoke("audio_seek", { seconds }).catch(() => undefined);
+    });
     this.dispatchEvent(new Event("timeupdate"));
   }
 
@@ -87,15 +96,29 @@ export class NativeAudio extends EventTarget {
     this.paused = true;
     this.sounding = null;
     this.#stopPolling();
-    void invoke("audio_load", { root: track.root, path: track.path, url: track.url, key: track.key, at: 0, play: false }).catch((error: unknown) =>
-      this.#fail(track.key, error)
+    this.#loading = invoke("audio_load", { root: track.root, path: track.path, url: track.url, key: track.key, at: 0, play: false }).then(
+      () => true,
+      (error: unknown) => {
+        if (this.#track === track) this.#fail(track.key, error);
+        return false;
+      }
     );
+  }
+
+  /** Waits for the song loaded now to be with the app: false when another took its place, or none (it failed, it was let go). */
+  async #loaded(): Promise<boolean> {
+    const track = this.#track;
+    if (!track) return false;
+    return (await this.#loading) && this.#track === track;
   }
 
   async play(): Promise<void> {
     if (!this.#track) return;
     this.paused = false;
+    // Paused again, or another song chosen, while it loaded: not played.
+    if (!(await this.#loaded()) || this.paused) return;
     await invoke("audio_play");
+    if (this.paused) return;
     this.dispatchEvent(new Event("play"));
     this.#startPolling();
   }
@@ -124,9 +147,11 @@ export class NativeAudio extends EventTarget {
   setNext(track: NativeTrack | null): void {
     if (track?.key === this.#next?.key && track?.path === this.#next?.path && track?.root === this.#next?.root && track?.url === this.#next?.url) return;
     this.#next = track;
-    void invoke("audio_next", track ? { root: track.root, path: track.path, url: track.url, key: track.key } : { root: null, path: null, url: null, key: null }).catch(
-      () => undefined
-    );
+    void this.#loaded().then((here) => {
+      if (!here || this.#next !== track) return;
+      const next = track ? { root: track.root, path: track.path, url: track.url, key: track.key } : { root: null, path: null, url: null, key: null };
+      void invoke("audio_next", next).catch(() => undefined);
+    });
   }
 
   /** The spectrum of what the device took last, and its rate; asks for the next one, one call at a time (as lib/phone-audio.ts). */

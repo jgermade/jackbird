@@ -110,8 +110,14 @@ export function soundingText(): string {
     format: describeFormat(sounding.codec, sounding.format),
     device: sounding.route.device,
     rate: formatRate(sounding.route.rate),
-    fidelity: t(`output.fidelity.${sounding.route.fidelity}`)
+    fidelity: t(`output.fidelity.${sounding.route.silent ? "silent" : sounding.route.fidelity}`)
   });
+}
+
+/** That the DAC does not answer, and what to do, while it is so; else empty. */
+export function silentNotice(): string {
+  const route = output.sounding?.route;
+  return route?.silent ? t("output.silent", { device: route.device }) : "";
 }
 
 /**

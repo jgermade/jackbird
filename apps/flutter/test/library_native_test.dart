@@ -17,6 +17,20 @@ import 'package:jackbird/src/rust/api/library_wire.dart';
 import 'package:jackbird/src/rust/api/player.dart';
 import 'package:jackbird/src/rust/frb_generated.dart';
 
+/// Deletes a test's folder. What a closed tab still writes in it (its `.meta/`, the session) can land
+/// as it is deleted: tried again a moment later (CI, 2026-12-20 and 2027-01-01: "Directory not empty").
+Future<void> deleted(Directory folder) async {
+  for (var tries = 0; ; tries++) {
+    try {
+      folder.deleteSync(recursive: true);
+      return;
+    } on FileSystemException {
+      if (tries == 20) rethrow;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+  }
+}
+
 void main() {
   final lib = Platform.environment['JACKBIRD_RUST_LIB'];
   final folder = Platform.environment['JACKBIRD_LIBRARY_FOLDER'];
@@ -238,7 +252,7 @@ void main() {
     final reopened = model.roots.firstWhere((root) => root.id == 'kept-1');
     expect(reopened.label, 'Kept');
     expect(reopened.view, LibraryView.albums);
-    data.deleteSync(recursive: true);
+    await deleted(data);
   }, skip: lib == null || folder == null ? 'JACKBIRD_RUST_LIB and JACKBIRD_LIBRARY_FOLDER not set' : false);
 
   // P7 step 3: a song's tempo measured natively, as the page measures it in a browser: one of
@@ -255,7 +269,7 @@ void main() {
     await expectLater(model.measureBpm(id, 'missing.mp3'), throwsA(anything), reason: 'no such file');
     await expectLater(model.measureBpm('nowhere', name), throwsA(anything), reason: 'a root not open');
     await model.send(LibraryIntent.closeRoot(root: id, sure: true));
-    data.deleteSync(recursive: true);
+    await deleted(data);
   }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
 
   // P7 step 3: a crop's pixels written as a JPEG by the bridge, as the page's canvas writes one, and
@@ -312,7 +326,7 @@ void main() {
     expect(File('${data.path}/.meta/covers/${otherRef.replaceFirst('jackbird-cover:', '')}').existsSync(), isFalse);
     await libraryMayWrite(may: true);
     await model.send(LibraryIntent.closeRoot(root: id, sure: true));
-    data.deleteSync(recursive: true);
+    await deleted(data);
   }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
 
   // P7 step 4: a song copied twice in a folder, found as exact copies by the engine while they are
@@ -355,7 +369,7 @@ void main() {
     await model.askDuplicates(null);
     expect(model.duplicates, isNull);
     await model.send(LibraryIntent.closeRoot(root: id, sure: true));
-    data.deleteSync(recursive: true);
+    await deleted(data);
   }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
 
   // P7 step 5: songs and a folder added to a folder tab, copied in where they were, the one already
@@ -414,17 +428,7 @@ void main() {
     await until(() => model.recent.every((one) => one.saved != into.path));
     await model.send(LibraryIntent.closeRoot(root: model.roots.firstWhere((root) => root.label == label).id, sure: true));
     await until(() => model.roots.every((root) => root.label != label));
-    // What the closed tab still writes beside it (its folder's .meta/, the session) can land as it
-    // is deleted: tried again a moment later (CI, 2026-12-20: "Directory not empty").
-    for (var tries = 0; ; tries++) {
-      try {
-        data.deleteSync(recursive: true);
-        break;
-      } on FileSystemException {
-        if (tries == 20) rethrow;
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-      }
-    }
+    await deleted(data);
   }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
 
   // P7 step 7a: an iPod opened as a tab, its songs as its database lists them, their covers made
@@ -501,7 +505,7 @@ void main() {
     expect(model.recent.where((closed) => closed.saved.contains('NANO')), isEmpty);
     // Not an iPod: refused.
     await expectLater(openIpod(path: data.path), throwsA(anything));
-    data.deleteSync(recursive: true);
+    await deleted(data);
   }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
 
   test("an iPod's Rockbox library shows in its tab, and it opens again on the library last shown", () async {
@@ -577,7 +581,7 @@ void main() {
     await expectLater(showIpodLibrary(root: again, rockbox: true), throwsA(anything));
     await model.send(LibraryIntent.closeRoot(root: again, sure: true));
     await until(() => model.roots.every((one) => one.id != again));
-    data.deleteSync(recursive: true);
+    await deleted(data);
   }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
 
   // P7 step 7d: songs of a folder of this computer sent to an iPod. Its Rockbox library takes them
@@ -689,6 +693,6 @@ void main() {
     await model.send(LibraryIntent.closeRoot(root: ipodId, sure: true));
     await model.send(LibraryIntent.closeRoot(root: folderId, sure: true));
     await until(() => model.roots.every((one) => one.id != ipodId && one.id != folderId));
-    data.deleteSync(recursive: true);
+    await deleted(data);
   }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
 }

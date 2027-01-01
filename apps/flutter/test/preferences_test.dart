@@ -207,7 +207,7 @@ void main() {
     expect(model.phoneAsked, 1, reason: 'not asked again as it is drawn again');
 
     // jackbird's own player (M0), off until turned on, with what it is.
-    expect(find.textContaining('a test of the way to a USB DAC'), findsOneWidget);
+    expect(find.textContaining('It is experimental, and bit-perfect does not need it'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('own-player')));
     await tester.tap(find.byKey(const ValueKey('own-player')));
     expect(model.sent.whereType<LibraryIntent_Prefer>().last.field0.ownPlayer, isTrue);
