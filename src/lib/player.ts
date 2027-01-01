@@ -784,6 +784,7 @@ function wireNative(element: NativeAudio | PhoneAudio | TwinAudio): void {
       output.fallback = "";
       // jackbird's own player on a phone: what the USB DAC offers, as Android answered it.
       if (phone && element === native) void loadOffered();
+      if (phone && element === phone) output.offered = phone.offered;
     }
   });
   // The next track began by itself (gapless on the desktop; on a phone, perhaps in the background,

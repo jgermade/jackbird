@@ -127,6 +127,11 @@ class TransitionArgs {
 }
 
 @InvokeArg
+class MutedArgs {
+  var muted: Boolean = false
+}
+
+@InvokeArg
 class SeekArgs {
   var seconds: Double = 0.0
 }
@@ -529,6 +534,9 @@ class PlayerPlugin(private val activity: Activity) : Plugin(activity) {
 
   @Command
   fun setTransition(invoke: Invoke) = player.setTransition(invoke.parseArgs(TransitionArgs::class.java).crossfade, done(invoke))
+
+  @Command
+  fun setMuted(invoke: Invoke) = player.setMuted(invoke.parseArgs(MutedArgs::class.java).muted, done(invoke))
 
   @Command
   fun outputInfo(invoke: Invoke) = invoke.resolve(json(player.outputInfo()))

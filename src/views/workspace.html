@@ -55,6 +55,7 @@
   const { SESSION_KEYS, STORAGE_KEYS, readSession, readStored, writeSession, writeStored } = await import("../lib/storage")
   const { SPLIT, clampSplit, parseSplit, splitByKey } = await import("../helpers/split")
   const { shutQueuePanel, toggleQueuePanel, ui } = await import("../lib/ui")
+  const { sharedQueue } = await import("../lib/shared-queue")
   const { playback } = await import("../lib/playback")
   const { clearSelection } = await import("../lib/workspace")
 
@@ -85,7 +86,7 @@
     let dragging = false
     let opening = false
     const panel = () => document.querySelector(".queue-panel") as HTMLElement | null
-    const canOpen = () => !!playback.queue
+    const canOpen = () => !!playback.queue || sharedQueue.here
     const swallowClick = () => {
       const stop = (event: Event) => {
         event.stopPropagation()

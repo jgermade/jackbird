@@ -15,6 +15,7 @@ const COMMANDS: &[&str] = &[
     "status",
     "set_output",
     "set_transition",
+    "set_muted",
     "output_info",
     "pick_folder",
     "folder_check",

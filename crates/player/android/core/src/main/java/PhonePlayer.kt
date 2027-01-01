@@ -223,6 +223,21 @@ class PhonePlayer(private val context: Context, private val told: (String, Map<S
     }
   }
 
+  /**
+   * Silences what plays, or not, the songs going on (the shared queue's Mute): Android's mixer by
+   * the player's volume; bit-perfect, where no mixer applies it, by the sink's gain (Volume.kt). A
+   * player made anew is told again (`withPlayer`), and none is made for this alone.
+   */
+  fun setMuted(muted: Boolean, done: Done) {
+    main.post {
+      if (Volume.silenced != muted) {
+        Volume.silenced = muted
+        player?.volume = if (muted) 0f else 1f
+      }
+      done(Result.success(null))
+    }
+  }
+
   /** Whether this Android can play bit-perfect to a USB DAC (14 and later), and the DAC connected, if any. */
   fun outputInfo(): Map<String, Any?> =
     mapOf("bitPerfect" to BitPerfect.possible, "usb" to BitPerfect.usbDevice(context)?.productName?.toString())
@@ -245,6 +260,7 @@ class PhonePlayer(private val context: Context, private val told: (String, Map<S
               found.playWhenReady = false
               found.prepare()
             }
+            if (Volume.silenced) found.volume = 0f
             found.addListener(listener)
             player = found
           }

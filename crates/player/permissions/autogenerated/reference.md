@@ -13,6 +13,7 @@ Every command of the phone's player, and its events.
 - `allow-status`
 - `allow-set-output`
 - `allow-set-transition`
+- `allow-set-muted`
 - `allow-output-info`
 - `allow-pick-folder`
 - `allow-folder-check`
@@ -584,6 +585,32 @@ Enables the seek command without any pre-configured scope.
 <td>
 
 Denies the seek command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`jackbird-player:allow-set-muted`
+
+</td>
+<td>
+
+Enables the set_muted command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`jackbird-player:deny-set-muted`
+
+</td>
+<td>
+
+Denies the set_muted command without any pre-configured scope.
 
 </td>
 </tr>
