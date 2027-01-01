@@ -331,7 +331,7 @@ class BitPerfectSink(private val context: Context, private val inner: AudioSink)
    */
   private fun converts(): Boolean =
     output != Output.FLOAT ||
-      (exclusive && Pcm.handles(encoding) && (Volume.gain != 1f || (!applied.isNaN() && applied != 1f)))
+      (exclusive && Pcm.handles(encoding) && (Volume.heard != 1f || (!applied.isNaN() && applied != 1f)))
 
   /** The buffer to the inner sink as it is. */
   private fun passThrough(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
@@ -357,7 +357,7 @@ class BitPerfectSink(private val context: Context, private val inner: AudioSink)
   private fun handleConverted(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
     val to = writtenEncoding()
     if (convertedFrom !== buffer || converted == null) {
-      val gain = if (exclusive) Volume.gain else 1f
+      val gain = if (exclusive) Volume.heard else 1f
       converted = Pcm.convert(buffer, encoding, to, channelCount, if (applied.isNaN()) gain else applied, gain)
       convertedFrom = buffer
       applied = gain

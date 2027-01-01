@@ -9,8 +9,9 @@ is listening to" can use later.
 - **Status (2026-12-24).** Approved by the owner. Q0 to Q3 done; Q4's part in the code done (reconnecting
   and fetching again as soon as the network is back, a late song started at the second it is at,
   the lock screen), tried in Chrome. Left for the owner: an evening with the family on their own
-  devices, through each way to the instance (home network, private network, intergate); and a
-  decision on the phone app in the background (the shared queue through its native player).
+  devices, through each way to the instance (home network, private network, intergate).
+- **Q5 (2027-01-01)**: the Android app in the background, by the phone's native player. In the
+  code; to be tried on a phone.
 - **Dates are estimates**, each step shown to the owner before the next.
 
 ```mermaid
@@ -25,6 +26,7 @@ gantt
     Q2 The list, adding and moving                :done, q2, 2026-12-24, 1d
     Q3 Listening in step, muting                  :done, q3, 2026-12-24, 1d
     Q4 Phones and slow networks                   :q4, after q3, 1d
+    Q5 The Android app in the background          :q5, 2027-01-01, 1d
 ```
 
 | Step | Scope | Done when |
@@ -34,6 +36,7 @@ gantt
 | **Q2 The list in the page** | "Shared queue" in the queue's menu, shown in place of one's own, and back (a tab at first); "Add to the shared queue" in each song's menu; who added each song; the creator's settings; buttons one may not use not shown; kept up to date by Q0. | two people add and move songs and each sees the other's at once |
 | **Q3 Listening in step** | Joining and leaving; a device jumps to the new song when told the song changed (from its start when told within 5 s, else at the second it is at), goes on to the next by itself when ahead, never stops to wait; muting one's own device; pausing and skipping for everyone where allowed. | two devices sound nearly together; one cut off the network for 30 s plays on and catches up at the next song |
 | **Q4 Phones and slow networks** | Tried through intergate and with a device that loses the network and comes back. | the owner's family uses it for an evening |
+| **Q5 The Android app in the background** | The phone's native player plays the queue, handed the song and up to 50 after it, so it goes on with the screen off; what others change meanwhile is applied when the page hears of it, at the latest back on screen. Hearing it at once in the background (the native side following the events) is left for later. | with the phone's screen off, song follows song; back on screen it is in step |
 
 **Not in it**: suggestions between people and "what each one is listening to" (plans of their own,
 on Q0); the Flutter app; OpenSubsonic's clients.

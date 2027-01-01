@@ -56,6 +56,42 @@ export function whenEnded(queue: SharedQueue | null, mine: number, position: num
   return next ? { kind: "play", song: next, at: 0 } : SILENT;
 }
 
+/**
+ * The queue as it is by now, as far as this device knows: the songs whose time is up dropped, as the
+ * service drops them. For a phone back on screen (or its page, woken a moment by the next song),
+ * told nothing since it slept; `now` is the service's clock.
+ */
+export function caughtUp(queue: SharedQueue | null, now: number): SharedQueue | null {
+  if (!queue || queue.paused !== null) return queue;
+  let { started, songs } = queue;
+  while (songs.length > 0 && songs[0].lengthMs > 0 && started + songs[0].lengthMs <= now) {
+    started += songs[0].lengthMs;
+    songs = songs.slice(1);
+  }
+  return songs === queue.songs ? queue : { ...queue, started, songs };
+}
+
+/** More ahead of the queue than this, a phone did not get there by its own pace: ⏭ was pressed on it. */
+export const STRAYED_BY = 30_000;
+
+/**
+ * Whether the song `mine` starts that much later in the queue than it is at now: the next key of the
+ * phone's notification moves its own player alone, and it comes back to the song the others hear.
+ */
+export function strayed(queue: SharedQueue | null, mine: number | null, position: number): boolean {
+  const songs = queue?.songs ?? [];
+  const at = songs.findIndex((song) => song.id === mine);
+  if (at < 1) return false;
+  return songs.slice(0, at).reduce((length, song) => length + song.lengthMs, 0) - position > STRAYED_BY;
+}
+
+/** The songs after `mine` in the queue, up to `count`: what a phone's player is handed to go on by itself. */
+export function songsAfter(queue: SharedQueue | null, mine: number, count: number): SharedSong[] {
+  const songs = queue?.songs ?? [];
+  const at = songs.findIndex((song) => song.id === mine);
+  return at < 0 ? [] : songs.slice(at + 1, at + 1 + count);
+}
+
 /** The song to fetch ahead of time: the one after `mine` in the queue, if any. */
 export function songAhead(queue: SharedQueue | null, mine: number | null): SharedSong | null {
   const songs = queue?.songs ?? [];

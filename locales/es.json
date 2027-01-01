@@ -1210,6 +1210,7 @@
   "sharedQueue.mute": "Silenciar",
   "sharedQueue.volume": "Volumen en este aparato",
   "sharedQueue.tapToHear": "El navegador pide un toque: pulsa para oírla",
+  "sharedQueue.heldHere": "En pausa en este móvil: pulsa para seguir escuchando",
   "sharedQueue.hereNow": "Aquí suena: {title}",
   "sharedQueue.waiting": "Esperando a la siguiente canción…",
   "sharedQueue.passedOver": "No se pudo reproducir {title} aquí: seguirá con la siguiente"

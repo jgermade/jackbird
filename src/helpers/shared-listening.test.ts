@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { songAhead, whenEnded, whenJoining, whenTold } from "./shared-listening.ts";
+import { caughtUp, songAhead, songsAfter, strayed, whenEnded, whenJoining, whenTold } from "./shared-listening.ts";
 import { DEFAULT_PERMISSIONS, type SharedQueue, type SharedSong } from "./shared-queue.ts";
 
 const song = (id: number, lengthMs = 180_000): SharedSong => ({ id, path: `@1/${id}.mp3`, title: `${id}`, artist: "", lengthMs, by: 1, byName: null, added: 0 });
@@ -66,5 +66,46 @@ describe("songAhead", () => {
     assert.equal(songAhead(queue(1), 1), null);
     assert.equal(songAhead(queue(1, 2), null), null);
     assert.equal(songAhead(null, 1), null);
+  });
+});
+
+describe("caughtUp", () => {
+  // Songs of 180 s, the first started at 0.
+  it("drops the songs whose time is up, the next started when they ended", () => {
+    const now = caughtUp(queue(1, 2, 3), 400_000);
+    assert.deepEqual(now?.songs.map((one) => one.id), [3]);
+    assert.equal(now?.started, 360_000);
+    assert.deepEqual(caughtUp(queue(1, 2), 999_000)?.songs, []);
+  });
+
+  it("is the queue itself while its song plays, paused, or with none", () => {
+    const playing = queue(1, 2);
+    assert.equal(caughtUp(playing, 179_999), playing);
+    const paused = { ...queue(1, 2), paused: 10_000 };
+    assert.equal(caughtUp(paused, 999_000), paused);
+    assert.equal(caughtUp(null, 0), null);
+  });
+});
+
+describe("strayed", () => {
+  it("is a song that starts long after the one playing", () => {
+    assert.equal(strayed(queue(1, 2), 2, 60_000), true);
+    assert.equal(strayed(queue(1, 2, 3), 3, 179_000), true);
+  });
+
+  it("is not one a little ahead, the one playing, or one not in the queue", () => {
+    assert.equal(strayed(queue(1, 2), 2, 175_000), false);
+    assert.equal(strayed(queue(1, 2), 1, 0), false);
+    assert.equal(strayed(queue(1, 2), 9, 0), false);
+    assert.equal(strayed(null, null, 0), false);
+  });
+});
+
+describe("songsAfter", () => {
+  it("is what follows one's own, up to a count", () => {
+    assert.deepEqual(songsAfter(queue(1, 2, 3, 4), 1, 2), [song(2), song(3)]);
+    assert.deepEqual(songsAfter(queue(1, 2), 2, 5), []);
+    assert.deepEqual(songsAfter(queue(1, 2), 9, 5), []);
+    assert.deepEqual(songsAfter(null, 1, 5), []);
   });
 });

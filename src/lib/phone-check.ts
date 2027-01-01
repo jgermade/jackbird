@@ -230,9 +230,18 @@ async function measureNativeQueue(config: PhoneCheck, mediaUrl: () => Promise<st
     if (document.hidden && !wasHidden) void post("hidden", {});
     wasHidden ||= document.hidden;
   });
+  // One's own music and the shared queue take turns in the phone's player: another queue plays first,
+  // and is told it was displaced when this one plays.
+  const other = new PhoneAudio();
+  let displaced = false;
+  other.addEventListener("displaced", () => (displaced = true));
+  other.open({ key: "other", url: songs[0].url, title: "Other" });
+  other.muted = true;
+  await other.play();
   audio.open(songs[0]);
   audio.setUpcoming(songs.slice(1));
   await audio.play();
+  if (!displaced || !other.paused) failures.push({ key: "other", message: "not displaced" });
   const samples: { at: number; played: number; hidden: boolean; paused: boolean }[] = [];
   let shownAgain: number | null = null;
   await post("playing", { native: true, muted: false, mediaSession: false });

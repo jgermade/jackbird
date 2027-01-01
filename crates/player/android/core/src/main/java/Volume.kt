@@ -20,6 +20,12 @@ object Volume {
   @Volatile var gain = 1f
     private set
 
+  /** Whether the app silenced what plays (PhonePlayer.setMuted), whatever the phone's volume. */
+  @Volatile var silenced = false
+
+  /** The gain the sink applies: the phone's, or none of it while silenced. */
+  val heard: Float get() = if (silenced) 0f else gain
+
   /** Whether the samples go untouched (the volume at its top). */
   val atTop: Boolean get() = gain == 1f
 
